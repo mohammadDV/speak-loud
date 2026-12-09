@@ -123,6 +123,7 @@ $sendMessage = function () {
     x-on:conversation-opened.window="chatOpen = true"
 >
     <aside
+        data-tour="messages-list"
         class="border-[#3D2B1F]/10 overflow-y-auto bg-[#FFF8F0] w-full md:w-72 md:border-r"
         x-bind:class="chatOpen ? 'hidden md:block' : 'block'"
     >

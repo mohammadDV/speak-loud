@@ -42,6 +42,7 @@
             <a
                 href="{{ route($tab['route']) }}"
                 wire:navigate
+                data-tour-nav="{{ $tab['route'] }}"
                 @class([
                     'flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors',
                     'text-[#FF8C42]' => $tab['active'],
@@ -58,6 +59,8 @@
 <a
     href="{{ route('schedule') }}"
     wire:navigate
+    data-tour-nav="schedule"
+    data-tour-nav-label="the + button"
     class="md:hidden fixed z-50 end-4 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#FF8C42] text-white shadow-[0_8px_24px_rgba(255,140,66,.45)] hover:bg-[#e67a35] transition-colors"
     aria-label="Open schedule"
 >

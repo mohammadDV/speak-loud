@@ -119,7 +119,7 @@ $withdraw = function (int $claimId, WithdrawClaim $action) {
     @enderror
 
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div class="flex gap-1 p-1 bg-[#FFF0E0] rounded-lg w-fit" role="tablist">
+        <div class="flex gap-1 p-1 bg-[#FFF0E0] rounded-lg w-fit" role="tablist" data-tour="claims-tabs">
             <button type="button" wire:click="$set('tab', 'incoming')" role="tab"
                 @class([
                     'px-4 py-2 text-sm font-medium rounded-md transition-all',
@@ -138,7 +138,7 @@ $withdraw = function (int $claimId, WithdrawClaim $action) {
             </button>
         </div>
 
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end" data-tour="claims-filters">
             <flux:select wire:model.live="status" label="Status" class="sm:w-40">
                 <flux:select.option value="">All statuses</flux:select.option>
                 <flux:select.option value="pending">Pending</flux:select.option>

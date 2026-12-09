@@ -19,9 +19,13 @@
         ['learn.index', 'Learn', '<path stroke-linecap="round" stroke-linejoin="round" d="M4.26 10.147a60.438 60.438 0 0 0-.491 6.347A48.62 48.62 0 0 1 12 20.904a48.62 48.62 0 0 1 8.232-4.41 60.46 60.46 0 0 0-.491-6.347m-15.482 0a50.636 50.636 0 0 0-2.658-.813A59.906 59.906 0 0 1 12 3.493a59.903 59.903 0 0 1 10.399 5.84c-.908.216-1.79.496-2.658.814m-15.482 0A50.717 50.717 0 0 1 12 13.489a50.702 50.702 0 0 1 7.74-3.342"/>'],
     ];
 
-    $navLinks = auth()->check()
-        ? array_merge($authLinks, $publicLinks)
-        : array_merge($guestLinks, $publicLinks);
+    // Grouped so the product tour can point at the public links as one target.
+    $navGroups = [
+        'app' => auth()->check() ? $authLinks : $guestLinks,
+        'more' => $publicLinks,
+    ];
+
+    $canTakeProductTour = \App\Support\ProductTour::isAvailableFor(auth()->user());
 
     $drawerAppLinks = [
         ['schedule', 'Schedule'],
@@ -92,17 +96,22 @@
             </a>
 
             <nav class="hidden md:flex items-center gap-1 overflow-x-auto">
-                @foreach ($navLinks as [$route, $label, $icon])
-                    <a href="{{ route($route) }}"
-                        wire:navigate
-                        @class([
-                            'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] transition-all whitespace-nowrap',
-                            'text-[#FF8C42] bg-[#FF8C42]/10 font-medium' => $navRouteIs($route),
-                            'text-[#3D2B1F]/60 hover:text-[#3D2B1F] hover:bg-black/[0.04]' => ! $navRouteIs($route),
-                        ])>
-                        <svg class="w-[15px] h-[15px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">{!! $icon !!}</svg>
-                        {{ $label }}
-                    </a>
+                @foreach ($navGroups as $group => $links)
+                    <div class="flex items-center gap-1 shrink-0" @if ($group === 'more') data-tour-more @endif>
+                        @foreach ($links as [$route, $label, $icon])
+                            <a href="{{ route($route) }}"
+                                wire:navigate
+                                data-tour-nav="{{ $route }}"
+                                @class([
+                                    'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] transition-all whitespace-nowrap',
+                                    'text-[#FF8C42] bg-[#FF8C42]/10 font-medium' => $navRouteIs($route),
+                                    'text-[#3D2B1F]/60 hover:text-[#3D2B1F] hover:bg-black/[0.04]' => ! $navRouteIs($route),
+                                ])>
+                                <svg class="w-[15px] h-[15px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">{!! $icon !!}</svg>
+                                {{ $label }}
+                            </a>
+                        @endforeach
+                    </div>
                 @endforeach
             </nav>
 
@@ -127,6 +136,8 @@
                     <a href="{{ route('profile') }}"
                         wire:navigate
                         aria-label="Profile"
+                        data-tour-nav="profile"
+                        data-tour-nav-label="your profile icon"
                         @class([
                             'hidden md:inline-flex w-8 h-8 rounded-full items-center justify-center transition-all',
                             'bg-[#FF8C42] text-white ring-2 ring-[#FF8C42]/30' => request()->routeIs('profile*', 'tickets.*'),
@@ -178,7 +189,7 @@
                         <p class="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#3D2B1F]/40">App</p>
                         <div class="space-y-0.5">
                             @foreach ($drawerAppLinks as [$route, $label])
-                                <a href="{{ route($route) }}" wire:navigate class="{{ $drawerLinkClass($route) }}">{{ $label }}</a>
+                                <a href="{{ route($route) }}" wire:navigate data-tour-drawer="{{ $route }}" class="{{ $drawerLinkClass($route) }}">{{ $label }}</a>
                             @endforeach
                         </div>
                     </div>
@@ -187,8 +198,19 @@
                         <p class="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#3D2B1F]/40">Account</p>
                         <div class="space-y-0.5">
                             @foreach ($drawerAccountLinks as [$route, $label])
-                                <a href="{{ route($route) }}" wire:navigate class="{{ $drawerLinkClass($route) }}">{{ $label }}</a>
+                                <a href="{{ route($route) }}" wire:navigate data-tour-drawer="{{ $route }}" class="{{ $drawerLinkClass($route) }}">{{ $label }}</a>
                             @endforeach
+
+                            @if ($canTakeProductTour)
+                                <button
+                                    type="button"
+                                    data-product-tour-start="{{ route('profile') }}"
+                                    data-mobile-nav-close
+                                    class="flex w-full items-center rounded-lg px-3 py-2.5 text-sm text-[#3D2B1F]/75 hover:bg-black/[0.04] hover:text-[#3D2B1F]"
+                                >
+                                    Take the tour
+                                </button>
+                            @endif
                         </div>
                     </div>
                 @else
@@ -208,7 +230,7 @@
                     <p class="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#3D2B1F]/40">Explore</p>
                     <div class="space-y-0.5">
                         @foreach ($drawerExploreLinks as [$route, $label])
-                            <a href="{{ route($route) }}" wire:navigate class="{{ $drawerLinkClass($route) }}">{{ $label }}</a>
+                            <a href="{{ route($route) }}" wire:navigate data-tour-drawer="{{ $route }}" class="{{ $drawerLinkClass($route) }}">{{ $label }}</a>
                         @endforeach
                     </div>
                 </div>

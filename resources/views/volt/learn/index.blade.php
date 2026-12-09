@@ -71,7 +71,7 @@ $skipGoalSetup = function (SkipDailyGoalOnboarding $action) {
 
     @auth
         @if ($needs_goal_setup)
-            <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#FF8C42] via-[#FF9F5A] to-[#F06A1A] p-6 md:p-8 text-white shadow-[0_20px_50px_-24px_rgba(255,140,66,0.8)]">
+            <section data-tour="learn-goal" class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#FF8C42] via-[#FF9F5A] to-[#F06A1A] p-6 md:p-8 text-white shadow-[0_20px_50px_-24px_rgba(255,140,66,0.8)]">
                 <div class="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/15 blur-2xl" aria-hidden="true"></div>
                 <div class="absolute -left-8 bottom-0 h-32 w-32 rounded-full bg-[#3D2B1F]/15 blur-2xl" aria-hidden="true"></div>
                 <div class="relative space-y-5">
@@ -167,7 +167,7 @@ $skipGoalSetup = function (SkipDailyGoalOnboarding $action) {
                 </div>
             </section>
 
-            <section class="rounded-3xl bg-white border border-[#3D2B1F]/10 p-5 md:p-6 shadow-sm">
+            <section data-tour="learn-goal" class="rounded-3xl bg-white border border-[#3D2B1F]/10 p-5 md:p-6 shadow-sm">
                 <div class="flex items-start justify-between gap-3">
                     <div>
                         <h2 class="font-bold text-[#3D2B1F]">Daily goal</h2>
@@ -248,7 +248,7 @@ $skipGoalSetup = function (SkipDailyGoalOnboarding $action) {
         @endif
     @endauth
 
-    <div class="space-y-4">
+    <div class="space-y-4" data-tour="learn-practice">
         <h2 class="text-sm font-semibold uppercase tracking-wide text-[#3D2B1F]/45">Practice</h2>
 
         <a

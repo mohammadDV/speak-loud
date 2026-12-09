@@ -281,7 +281,7 @@ $sendClaim = function (SendClaim $action) {
             </p>
         </div>
 
-        <flux:button type="button" x-on:click="filtersOpen = true" variant="ghost" class="w-full sm:w-auto shrink-0">
+        <flux:button type="button" x-on:click="filtersOpen = true" variant="ghost" class="w-full sm:w-auto shrink-0" data-tour="discover-filters">
             Filters
             @if ($this->activeFilterCount > 0)
                 <span class="ms-1 inline-flex min-w-5 items-center justify-center rounded-full bg-[#FF8C42] px-1.5 text-[11px] font-semibold text-white">
@@ -292,11 +292,11 @@ $sendClaim = function (SendClaim $action) {
     </div>
 
     @if ($loadedSchedules === [])
-        <p class="text-[#3D2B1F]/50 text-center py-16">No open slots match your filters. Try fewer interests, another language, or check back later.</p>
+        <p class="text-[#3D2B1F]/50 text-center py-16" data-tour="discover-slot">No open slots match your filters. Try fewer interests, another language, or check back later.</p>
     @else
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-stretch">
             @foreach ($loadedSchedules as $schedule)
-                <x-open-schedule-card :schedule="$schedule" layout="grid" wire:key="discover-schedule-{{ $schedule->id }}" />
+                <x-open-schedule-card :schedule="$schedule" layout="grid" wire:key="discover-schedule-{{ $schedule->id }}" :data-tour="$loop->first ? 'discover-slot' : null" />
             @endforeach
         </div>
 

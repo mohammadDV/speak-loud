@@ -122,6 +122,7 @@ class User extends Authenticatable implements FilamentUser, HasName, MustVerifyE
             'banned_at' => 'datetime',
             'last_login_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
+            'product_tour_seen_at' => 'datetime',
             'role' => 'string',
             'status' => 'string',
         ];

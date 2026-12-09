@@ -25,8 +25,16 @@ class UserFactory extends Factory
             'status' => 'active',
             'terms_accepted_at' => now(),
             'terms_version' => config('legal.terms_version'),
+            'product_tour_seen_at' => now(),
             'remember_token' => Str::random(10),
         ];
+    }
+
+    public function needsProductTour(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'product_tour_seen_at' => null,
+        ]);
     }
 
     public function unverified(): static

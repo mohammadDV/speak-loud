@@ -348,13 +348,13 @@ $saveSlot = function (CreateSchedule $create, UpdateSchedule $update) {
             </p>
         </div>
         @if ($this->canCreateSlot)
-            <flux:button type="button" variant="primary" wire:click="openModal" class="w-full sm:w-auto shrink-0">+ New slot</flux:button>
+            <flux:button type="button" variant="primary" wire:click="openModal" class="w-full sm:w-auto shrink-0" data-tour="schedule-new">+ New slot</flux:button>
         @else
-            <flux:button type="button" variant="primary" disabled title="{{ ScheduleLimits::limitReachedMessage() }}" class="w-full sm:w-auto shrink-0">+ New slot</flux:button>
+            <flux:button type="button" variant="primary" disabled title="{{ ScheduleLimits::limitReachedMessage() }}" class="w-full sm:w-auto shrink-0" data-tour="schedule-new">+ New slot</flux:button>
         @endif
     </div>
 
-    <div class="space-y-4">
+    <div class="space-y-4" data-tour="schedule-list">
         @forelse ($this->schedules as $schedule)
             <flux:card wire:key="schedule-{{ $schedule->id }}" class="bg-[#FFF0E0] p-4">
                 <div class="flex flex-col gap-3">

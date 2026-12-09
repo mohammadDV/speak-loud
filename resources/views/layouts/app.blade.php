@@ -34,6 +34,10 @@
         <x-site-footer class="pb-20 md:pb-0" />
     @endunless
 
+    @if (\App\Support\ProductTour::isAvailableFor(auth()->user()))
+        <livewire:onboarding.product-tour />
+    @endif
+
     @livewireScripts
 </body>
 </html>

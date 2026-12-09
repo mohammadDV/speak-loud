@@ -29,7 +29,7 @@
 @endphp
 
 <nav aria-label="Learn sections" class="mt-4">
-    <div class="inline-flex w-full sm:w-auto rounded-2xl bg-[#3D2B1F]/[0.06] p-1.5 gap-1">
+    <div class="inline-flex w-full sm:w-auto rounded-2xl bg-[#3D2B1F]/[0.06] p-1.5 gap-1" data-tour="learn-nav">
         @foreach ($tabs as $tab)
             @continue(! $tab['enabled'])
             @continue($tab['auth'] && ! auth()->check())
