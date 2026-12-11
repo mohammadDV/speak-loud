@@ -10,6 +10,21 @@ function languagePrefix(lang) {
     return normalizeLang(lang).toLowerCase().split('-')[0];
 }
 
+function isAppleTouchDevice() {
+    if (typeof navigator === 'undefined') {
+        return false;
+    }
+
+    const ua = navigator.userAgent || '';
+
+    if (/iPhone|iPad|iPod/i.test(ua)) {
+        return true;
+    }
+
+    // iPadOS reports as MacIntel with touch.
+    return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+}
+
 function refreshVoices() {
     if (! window.speechSynthesis || typeof window.speechSynthesis.getVoices !== 'function') {
         cachedVoices = [];
@@ -103,8 +118,6 @@ function pickVoice(voices, lang) {
 }
 
 function speakNow(text, lang, voices) {
-    window.speechSynthesis.cancel();
-
     const utterance = new SpeechSynthesisUtterance(text);
     const locale = normalizeLang(lang) || 'en-US';
     utterance.lang = locale;
@@ -117,10 +130,32 @@ function speakNow(text, lang, voices) {
         utterance.lang = normalizeLang(voice.lang) || locale;
     }
 
-    // Chrome sometimes drops the first utterance after cancel(); microtask helps.
-    setTimeout(() => {
-        window.speechSynthesis.speak(utterance);
-    }, 0);
+    const synth = window.speechSynthesis;
+    const appleTouch = isAppleTouchDevice();
+    const wasBusy = synth.speaking || synth.pending;
+
+    if (wasBusy) {
+        synth.cancel();
+    }
+
+    const speak = () => {
+        synth.speak(utterance);
+
+        // WebKit on iOS/iPadOS can leave the synth paused after speak().
+        if (appleTouch && synth.paused) {
+            synth.resume();
+        }
+    };
+
+    // Mobile browsers require speak() inside the tap call stack.
+    // Desktop Chrome can drop an utterance right after cancel(), so defer only then.
+    if (appleTouch || ! wasBusy) {
+        speak();
+
+        return;
+    }
+
+    setTimeout(speak, 0);
 }
 
 export function speakWord({ text, lang } = {}) {
@@ -133,9 +168,14 @@ export function speakWord({ text, lang } = {}) {
         return;
     }
 
-    waitForVoices().then((voices) => {
-        speakNow(utteranceText, lang, voices);
-    });
+    // Speak synchronously so mobile Safari keeps the tap as a valid user gesture.
+    const voices = refreshVoices();
+    speakNow(utteranceText, lang, voices);
+
+    // Warm the voice list for later taps without delaying this playback.
+    if (! voices.length) {
+        waitForVoices();
+    }
 }
 
 window.SpeakLoudSpeak = speakWord;
