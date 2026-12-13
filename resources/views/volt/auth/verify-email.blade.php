@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\FormFeedback;
 use App\Support\Seo;
 use function Livewire\Volt\{state, mount, title};
 use Illuminate\Support\Facades\RateLimiter;
@@ -33,9 +34,7 @@ $resend = function () {
     $key = 'email-verification:'.$user->id;
 
     if (RateLimiter::tooManyAttempts($key, 3)) {
-        $this->addError('email', 'Too many resend attempts. Please wait a few minutes and try again.');
-
-        return;
+        FormFeedback::fail('email', 'Too many resend attempts. Please wait a few minutes and try again.');
     }
 
     RateLimiter::hit($key, 300);

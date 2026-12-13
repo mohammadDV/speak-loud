@@ -16,6 +16,7 @@
     <flux:main>
         {{ $slot }}
     </flux:main>
+    <flux:toast />
     @livewireScripts
 </body>
 </html>

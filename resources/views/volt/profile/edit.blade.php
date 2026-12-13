@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\CountryCodes;
+use App\Support\FormFeedback;
 use App\Support\ProfileSlug;
 use App\Support\Seo;
 use App\Support\UserLanguageLevels;
@@ -109,9 +110,7 @@ $save = function (UserImageUploadService $uploader) {
     foreach ($this->userLanguages ?? [] as $index => $entry) {
         $key = ($entry['language_id'] ?? '').':'.($entry['type'] ?? '');
         if (isset($seen[$key])) {
-            $this->addError('userLanguages', 'Each language can only appear once per type (native or learning).');
-
-            return;
+            FormFeedback::fail('userLanguages', 'Each language can only appear once per type (native or learning).');
         }
         $seen[$key] = $index;
     }
@@ -344,7 +343,9 @@ $save = function (UserImageUploadService $uploader) {
                 </flux:button>
             @endif
 
-            @error('userLanguages') <p class="mt-2 text-sm text-[#D94F3D]">{{ $message }}</p> @enderror
+            @error('userLanguages')
+                <p class="mt-2 text-sm text-[#D94F3D]" data-form-error="userLanguages" data-form-field="userLanguages">{{ $message }}</p>
+            @enderror
         </fieldset>
 
         <fieldset>

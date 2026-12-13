@@ -38,6 +38,7 @@
         <livewire:onboarding.product-tour />
     @endif
 
+    <flux:toast />
     @livewireScripts
 </body>
 </html>

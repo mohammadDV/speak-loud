@@ -5,6 +5,7 @@ use App\Actions\CreateSchedule;
 use App\Actions\DeleteSchedule;
 use App\Actions\UpdateSchedule;
 use App\Models\Schedule;
+use App\Support\FormFeedback;
 use App\Support\LookupCache;
 use App\Support\ScheduleDayOfWeek;
 use App\Support\ScheduleDescription;
@@ -266,9 +267,7 @@ $saveSlot = function (CreateSchedule $create, UpdateSchedule $update) {
 
     if ($this->type === 'recurring') {
         if ($this->start_time >= $this->end_time) {
-            $this->addError('end_time', 'End time must be after the start time.');
-
-            return;
+            FormFeedback::fail('end_time', 'End time must be after the start time.');
         }
 
         $payload['day_of_week'] = ScheduleDayOfWeek::normalize($this->selected_days);
@@ -288,29 +287,21 @@ $saveSlot = function (CreateSchedule $create, UpdateSchedule $update) {
         $minStart = Carbon::now($viewerTz)->addDay()->startOfDay();
 
         if ($start->lt($minStart)) {
-            $this->addError('start_datetime', 'Start time must be tomorrow or later in your timezone.');
-
-            return;
+            FormFeedback::fail('start_datetime', 'Start time must be tomorrow or later in your timezone.');
         }
 
         if ($end->lte($start)) {
-            $this->addError('end_datetime', 'End time must be after the start time.');
-
-            return;
+            FormFeedback::fail('end_datetime', 'End time must be after the start time.');
         }
 
         // New slots must stay on one local calendar day; edits may keep a
         // cross-midnight range that only appears after timezone conversion.
         if (! $this->editingScheduleId && ! $start->isSameDay($end)) {
-            $this->addError('end_datetime', 'End must be on the same day as the start in your timezone.');
-
-            return;
+            FormFeedback::fail('end_datetime', 'End must be on the same day as the start in your timezone.');
         }
 
         if ($start->diffInMinutes($end) < 15) {
-            $this->addError('end_datetime', 'The slot must be at least 15 minutes long.');
-
-            return;
+            FormFeedback::fail('end_datetime', 'The slot must be at least 15 minutes long.');
         }
 
         $payload['start_datetime'] = $start->utc();
@@ -323,9 +314,7 @@ $saveSlot = function (CreateSchedule $create, UpdateSchedule $update) {
         $update->execute(auth()->id(), $this->editingScheduleId, $payload);
     } else {
         if (! $this->canCreateSlot) {
-            $this->addError('title', ScheduleLimits::limitReachedMessage());
-
-            return;
+            FormFeedback::fail('title', ScheduleLimits::limitReachedMessage());
         }
 
         $create->execute(auth()->id(), $payload);
@@ -444,7 +433,7 @@ $saveSlot = function (CreateSchedule $create, UpdateSchedule $update) {
                         />
 
                         @if ($type === 'recurring')
-                            <fieldset>
+                            <fieldset data-form-field="selected_days">
                                 <legend class="text-sm font-medium text-[#3D2B1F] mb-2">Days</legend>
                                 <div class="flex flex-wrap gap-2">
                                     @foreach (ScheduleDayOfWeek::CODES as $code)
@@ -454,47 +443,60 @@ $saveSlot = function (CreateSchedule $create, UpdateSchedule $update) {
                                         </label>
                                     @endforeach
                                 </div>
-                                @error('selected_days') <p class="mt-1 text-sm text-[#D94F3D]">{{ $message }}</p> @enderror
+                                @error('selected_days')
+                                    <p class="mt-1 text-sm text-[#D94F3D]" data-form-error="selected_days">{{ $message }}</p>
+                                @enderror
                             </fieldset>
                             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <x-utc-time-fields
                                     label="Start"
                                     hour-model="start_hour"
                                     minute-model="start_minute"
+                                    data-form-field="start_time"
                                 />
                                 <x-utc-time-fields
                                     label="End"
                                     hour-model="end_hour"
                                     minute-model="end_minute"
+                                    data-form-field="end_time"
                                 />
                             </div>
-                            @error('end_time') <p class="text-sm text-[#D94F3D]">{{ $message }}</p> @enderror
+                            @error('end_time')
+                                <p class="text-sm text-[#D94F3D]" data-form-error="end_time" data-form-field="end_time">{{ $message }}</p>
+                            @enderror
                         @else
                             @php $minDate = now(ViewerTimezone::current())->addDay()->toDateString(); @endphp
-                            <flux:input
-                                wire:model.live="slot_date"
-                                label="Date"
-                                type="date"
-                                min="{{ $minDate }}"
-                                description="Calendar day in your local timezone."
-                            />
-                            @error('slot_date') <p class="text-sm text-[#D94F3D]">{{ $message }}</p> @enderror
+                            <div data-form-field="slot_date">
+                                <flux:input
+                                    wire:model.live="slot_date"
+                                    label="Date"
+                                    type="date"
+                                    min="{{ $minDate }}"
+                                    description="Calendar day in your local timezone."
+                                />
+                            </div>
                             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <x-utc-time-fields
                                     label="Start"
                                     hour-model="start_hour"
                                     minute-model="start_minute"
                                     description="Local time."
+                                    data-form-field="start_datetime"
                                 />
                                 <x-utc-time-fields
                                     label="End"
                                     hour-model="end_hour"
                                     minute-model="end_minute"
                                     description="Same day as start. Minimum 15 minutes long."
+                                    data-form-field="end_datetime"
                                 />
                             </div>
-                            @error('start_datetime') <p class="text-sm text-[#D94F3D]">{{ $message }}</p> @enderror
-                            @error('end_datetime') <p class="text-sm text-[#D94F3D]">{{ $message }}</p> @enderror
+                            @error('start_datetime')
+                                <p class="text-sm text-[#D94F3D]" data-form-error="start_datetime" data-form-field="start_datetime">{{ $message }}</p>
+                            @enderror
+                            @error('end_datetime')
+                                <p class="text-sm text-[#D94F3D]" data-form-error="end_datetime" data-form-field="end_datetime">{{ $message }}</p>
+                            @enderror
                         @endif
 
                         <flux:textarea
@@ -513,7 +515,6 @@ $saveSlot = function (CreateSchedule $create, UpdateSchedule $update) {
                             max="10"
                             description="{{ ($editingScheduleId && $min_max_participants > 1) ? 'At least '.$min_max_participants.' because that many claims are already accepted.' : '' }}"
                         />
-                        @error('max_participants') <p class="text-sm text-[#D94F3D]">{{ $message }}</p> @enderror
 
                         <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3 pt-2">
                             <flux:button type="button" wire:click="closeModal" variant="ghost" class="w-full sm:w-auto">Cancel</flux:button>

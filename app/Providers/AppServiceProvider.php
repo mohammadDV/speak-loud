@@ -21,14 +21,19 @@ use App\Repositories\ScheduleRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use App\Services\Uploads\S3UploadService;
+use App\Support\FormFeedback;
 use App\Support\Seo;
 use Filament\Forms\Components\FileUpload;
 use Filament\Tables\Columns\ImageColumn;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\ValidationException;
 use League\Flysystem\UnableToCheckFileExistence;
+use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+
+use function Livewire\on;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -51,6 +56,14 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Sense::class, SensePolicy::class);
 
         Seo::share();
+
+        on('exception', function (mixed $component, mixed $e, callable $stopPropagation): void {
+            if (! $component instanceof Component || ! $e instanceof ValidationException) {
+                return;
+            }
+
+            FormFeedback::report($component, $e);
+        });
 
         // Public S3 is for intentional CDN assets (avatars, blog covers). Sensitive
         // uploads must use a private disk with signed URLs instead.

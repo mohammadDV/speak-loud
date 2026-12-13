@@ -3,6 +3,7 @@
 use App\Actions\CompleteGoogleRegistration;
 use App\Actions\HandleGoogleCallback;
 use App\Support\AuthRedirect;
+use App\Support\FormFeedback;
 use App\Support\ProfileSlug;
 use App\Support\Seo;
 use function Livewire\Volt\{state, rules, mount, title};
@@ -53,9 +54,7 @@ $complete = function (CompleteGoogleRegistration $action) {
 
     if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
         $seconds = RateLimiter::availableIn($throttleKey);
-        $this->addError('username', 'Too many attempts. Please try again in '.$seconds.' seconds.');
-
-        return;
+        FormFeedback::fail('username', 'Too many attempts. Please try again in '.$seconds.' seconds.');
     }
 
     $pending = HandleGoogleCallback::pendingPayload();
@@ -71,9 +70,8 @@ $complete = function (CompleteGoogleRegistration $action) {
         $action->execute($pending, $this->username);
     } catch (ValidationException $e) {
         RateLimiter::hit($throttleKey, 60);
-        $this->setErrorBag($e->validator->getMessageBag());
 
-        return;
+        throw $e;
     }
 
     RateLimiter::clear($throttleKey);

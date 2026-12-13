@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\FormFeedback;
 use App\Support\Recaptcha;
 use App\Support\Seo;
 use function Livewire\Volt\{state, rules, mount, title};
@@ -34,18 +35,14 @@ $sendResetLink = function () {
     $this->recaptchaToken = '';
 
     if (! $recaptchaOk) {
-        $this->addError('recaptchaToken', Recaptcha::FailureMessage);
-
-        return;
+        FormFeedback::fail('recaptchaToken', Recaptcha::FailureMessage);
     }
 
     $throttleKey = 'password-reset|'.request()->ip();
 
     if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
         $seconds = RateLimiter::availableIn($throttleKey);
-        $this->addError('email', 'Too many reset attempts. Please try again in '.$seconds.' seconds.');
-
-        return;
+        FormFeedback::fail('email', 'Too many reset attempts. Please try again in '.$seconds.' seconds.');
     }
 
     RateLimiter::hit($throttleKey, 3600);

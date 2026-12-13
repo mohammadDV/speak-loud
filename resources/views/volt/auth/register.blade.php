@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\AuthSession;
+use App\Support\FormFeedback;
 use App\Support\NormalizeEmail;
 use App\Support\PasswordRules;
 use App\Support\ProfileSlug;
@@ -60,18 +61,14 @@ $register = function (RegisterUser $action) {
     $this->recaptchaToken = '';
 
     if (! $recaptchaOk) {
-        $this->addError('recaptchaToken', Recaptcha::FailureMessage);
-
-        return;
+        FormFeedback::fail('recaptchaToken', Recaptcha::FailureMessage);
     }
 
     $throttleKey = 'register|'.request()->ip();
 
     if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
         $seconds = RateLimiter::availableIn($throttleKey);
-        $this->addError('email', 'Too many registration attempts. Please try again in '.$seconds.' seconds.');
-
-        return;
+        FormFeedback::fail('email', 'Too many registration attempts. Please try again in '.$seconds.' seconds.');
     }
 
     RateLimiter::hit($throttleKey, 60);

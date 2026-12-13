@@ -113,7 +113,7 @@ $withdraw = function (int $claimId, WithdrawClaim $action) {
     <h1 class="text-2xl font-bold text-[#3D2B1F] mb-6">Claims</h1>
 
     @error('claim')
-        <div class="mb-4 rounded-lg border border-[#D94F3D]/30 bg-[#D94F3D]/10 px-4 py-3 text-sm text-[#D94F3D]">
+        <div class="mb-4 rounded-lg border border-[#D94F3D]/30 bg-[#D94F3D]/10 px-4 py-3 text-sm text-[#D94F3D]" data-form-error="claim" data-form-field="claim" role="alert">
             {{ $message }}
         </div>
     @enderror

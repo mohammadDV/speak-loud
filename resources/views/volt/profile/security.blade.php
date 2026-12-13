@@ -2,6 +2,7 @@
 
 use App\Actions\ChangePassword;
 use App\Actions\SetPassword;
+use App\Support\FormFeedback;
 use App\Support\NormalizeEmail;
 use App\Support\PasswordRules;
 use App\Support\Seo;
@@ -42,9 +43,7 @@ $updatePassword = function (ChangePassword $changePassword, SetPassword $setPass
 
     if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
         $seconds = RateLimiter::availableIn($throttleKey);
-        $this->addError($errorKey, 'Too many password change attempts. Please try again in '.$seconds.' seconds.');
-
-        return;
+        FormFeedback::fail($errorKey, 'Too many password change attempts. Please try again in '.$seconds.' seconds.');
     }
 
     try {
@@ -75,9 +74,8 @@ $updatePassword = function (ChangePassword $changePassword, SetPassword $setPass
         }
     } catch (ValidationException $e) {
         RateLimiter::hit($throttleKey, 60);
-        $this->setErrorBag($e->validator->getMessageBag());
 
-        return;
+        throw $e;
     }
 
     RateLimiter::clear($throttleKey);

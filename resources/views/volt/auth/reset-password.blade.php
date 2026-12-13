@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\FormFeedback;
 use App\Support\InvalidateUserSessions;
 use App\Support\PasswordRules;
 use App\Support\Seo;
@@ -43,9 +44,7 @@ $resetPassword = function () {
 
     if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
         $seconds = RateLimiter::availableIn($throttleKey);
-        $this->addError('email', 'Too many reset attempts. Please try again in '.$seconds.' seconds.');
-
-        return;
+        FormFeedback::fail('email', 'Too many reset attempts. Please try again in '.$seconds.' seconds.');
     }
 
     RateLimiter::hit($throttleKey, 60);
@@ -73,7 +72,7 @@ $resetPassword = function () {
         return;
     }
 
-    $this->addError('email', __($status));
+    FormFeedback::fail('email', __($status));
 };
 
 ?>

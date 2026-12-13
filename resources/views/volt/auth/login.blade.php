@@ -2,6 +2,7 @@
 
 use App\Support\AuthRedirect;
 use App\Support\AuthSession;
+use App\Support\FormFeedback;
 use App\Support\NormalizeEmail;
 use App\Support\Recaptcha;
 use App\Support\Seo;
@@ -39,9 +40,7 @@ $login = function () {
     $this->recaptchaToken = '';
 
     if (! $recaptchaOk) {
-        $this->addError('recaptchaToken', Recaptcha::FailureMessage);
-
-        return;
+        FormFeedback::fail('recaptchaToken', Recaptcha::FailureMessage);
     }
 
     $email = NormalizeEmail::normalize($this->email);
@@ -49,16 +48,12 @@ $login = function () {
 
     if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
         $seconds = RateLimiter::availableIn($throttleKey);
-        $this->addError('email', 'Too many login attempts. Please try again in '.$seconds.' seconds.');
-
-        return;
+        FormFeedback::fail('email', 'Too many login attempts. Please try again in '.$seconds.' seconds.');
     }
 
     if (! Auth::attempt(['email' => $email, 'password' => $this->password])) {
         RateLimiter::hit($throttleKey, 60);
-        $this->addError('email', 'These credentials do not match our records.');
-
-        return;
+        FormFeedback::fail('email', 'These credentials do not match our records.');
     }
 
     $user = Auth::user();
@@ -66,9 +61,7 @@ $login = function () {
     if ($user === null || $user->status !== 'active') {
         Auth::logout();
         RateLimiter::hit($throttleKey, 60);
-        $this->addError('email', 'These credentials do not match our records.');
-
-        return;
+        FormFeedback::fail('email', 'These credentials do not match our records.');
     }
 
     RateLimiter::clear($throttleKey);
