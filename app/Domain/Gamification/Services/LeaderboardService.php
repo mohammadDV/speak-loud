@@ -6,6 +6,7 @@ use App\Domain\Gamification\Models\UserGamificationProfile;
 use App\Domain\Gamification\Models\XpTransaction;
 use App\Domain\Gamification\Support\CompetitionPeriod;
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -22,19 +23,24 @@ final class LeaderboardService
      */
     public function forPeriod(CompetitionPeriod $period, ?User $viewer = null, int $limit = 10): array
     {
-        $cacheKey = 'gamification.leaderboard.'.$period->startLocal->toDateString().'.'.$limit;
+        $limit = max(1, $limit);
+        $cacheKey = 'gamification.leaderboard.'.$period->startLocal->toDateString().'.top.'.$limit;
         $ttl = $period->endUtc->isFuture()
             ? (int) config('gamification.leaderboard.cache_ttl', 60)
             : (int) config('gamification.leaderboard.historic_cache_ttl', 3600);
 
-        /** @var list<array{user_id: int, weekly_xp: int}> $rows */
-        $rows = Cache::remember($cacheKey, $ttl, function () use ($period): array {
-            return $this->aggregate($period)->all();
+        /** @var array{rows: list<array{user_id: int, weekly_xp: int}>, participants: int} $cached */
+        $cached = Cache::remember($cacheKey, $ttl, function () use ($period, $limit): array {
+            $rows = $this->aggregate($period, $limit)->all();
+
+            return [
+                'rows' => $rows,
+                'participants' => $this->participantCount($period),
+            ];
         });
 
-        $ranked = $this->assignRanks($rows);
-        $top = array_slice($ranked, 0, $limit);
-        $names = $this->displayNames(array_column($top, 'user_id'));
+        $ranked = $this->assignRanks($cached['rows']);
+        $names = $this->displayNames(array_column($ranked, 'user_id'));
 
         // Public payloads intentionally omit user_id to avoid leaking internal IDs.
         $entries = array_map(function (array $row) use ($names): array {
@@ -43,7 +49,7 @@ final class LeaderboardService
                 'rank' => $row['rank'],
                 'display_name' => $names[$row['user_id']] ?? 'Learner',
             ];
-        }, $top);
+        }, $ranked);
 
         $viewerData = null;
         if ($viewer !== null) {
@@ -60,12 +66,13 @@ final class LeaderboardService
             $nextRank = null;
 
             if (! $hidden && $weeklyXp > 0) {
-                $rank = 1 + count(array_filter($rows, fn (array $row): bool => $row['weekly_xp'] > $weeklyXp));
-                $higher = array_values(array_filter($rows, fn (array $row): bool => $row['weekly_xp'] > $weeklyXp));
-                if ($higher !== []) {
-                    $nextScore = min(array_column($higher, 'weekly_xp'));
+                $higherCount = $this->countUsersWithHigherXp($period, $weeklyXp);
+                $rank = 1 + $higherCount;
+
+                $nextScore = $this->nextHigherScore($period, $weeklyXp);
+                if ($nextScore !== null) {
                     $gap = $nextScore - $weeklyXp;
-                    $nextRank = 1 + count(array_filter($rows, fn (array $row): bool => $row['weekly_xp'] > $nextScore));
+                    $nextRank = 1 + $this->countUsersWithHigherXp($period, $nextScore);
                 }
             }
 
@@ -81,7 +88,7 @@ final class LeaderboardService
         return [
             'period' => $period->toArray(),
             'entries' => $entries,
-            'participants' => count($rows),
+            'participants' => $cached['participants'],
             'viewer' => $viewerData,
         ];
     }
@@ -89,20 +96,13 @@ final class LeaderboardService
     /**
      * @return Collection<int, array{user_id: int, weekly_xp: int}>
      */
-    private function aggregate(CompetitionPeriod $period): Collection
+    private function aggregate(CompetitionPeriod $period, int $limit): Collection
     {
         /** @var list<array{user_id: int, weekly_xp: int}> $rows */
-        $rows = DB::table('xp_transactions as t')
-            ->join('user_gamification_profiles as p', 'p.user_id', '=', 't.user_id')
-            ->join('users as u', 'u.id', '=', 't.user_id')
-            ->where('t.created_at', '>=', $period->startUtc)
-            ->where('t.created_at', '<', $period->endUtc)
-            ->where('p.show_on_leaderboard', true)
-            ->whereNull('u.deleted_at')
-            ->groupBy('t.user_id')
-            ->havingRaw('SUM(t.amount) > 0')
+        $rows = $this->baseAggregateQuery($period)
             ->orderByDesc(DB::raw('SUM(t.amount)'))
             ->orderBy('t.user_id')
+            ->limit($limit)
             ->get([
                 't.user_id',
                 DB::raw('SUM(t.amount) as weekly_xp'),
@@ -115,6 +115,59 @@ final class LeaderboardService
             ->all();
 
         return collect($rows);
+    }
+
+    private function participantCount(CompetitionPeriod $period): int
+    {
+        return (int) DB::query()
+            ->fromSub(
+                $this->baseAggregateQuery($period)->select('t.user_id'),
+                'leaderboard_participants',
+            )
+            ->count();
+    }
+
+    private function countUsersWithHigherXp(CompetitionPeriod $period, int $weeklyXp): int
+    {
+        return (int) DB::query()
+            ->fromSub(
+                $this->baseAggregateQuery($period)
+                    ->havingRaw('SUM(t.amount) > ?', [$weeklyXp])
+                    ->select('t.user_id'),
+                'higher_scores',
+            )
+            ->count();
+    }
+
+    private function nextHigherScore(CompetitionPeriod $period, int $weeklyXp): ?int
+    {
+        $row = $this->baseAggregateQuery($period)
+            ->havingRaw('SUM(t.amount) > ?', [$weeklyXp])
+            ->orderBy(DB::raw('SUM(t.amount)'))
+            ->selectRaw('SUM(t.amount) as weekly_xp')
+            ->first();
+
+        if ($row === null) {
+            return null;
+        }
+
+        return (int) $row->weekly_xp;
+    }
+
+    /**
+     * @return Builder
+     */
+    private function baseAggregateQuery(CompetitionPeriod $period)
+    {
+        return DB::table('xp_transactions as t')
+            ->join('user_gamification_profiles as p', 'p.user_id', '=', 't.user_id')
+            ->join('users as u', 'u.id', '=', 't.user_id')
+            ->where('t.created_at', '>=', $period->startUtc)
+            ->where('t.created_at', '<', $period->endUtc)
+            ->where('p.show_on_leaderboard', true)
+            ->whereNull('u.deleted_at')
+            ->groupBy('t.user_id')
+            ->havingRaw('SUM(t.amount) > 0');
     }
 
     /**

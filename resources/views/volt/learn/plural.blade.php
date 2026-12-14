@@ -276,6 +276,7 @@ $loadCards = function (PluralQuizService $quiz, LearningInsightsService $insight
             $user,
             $this->focus,
             $focusedIds,
+            withExtras: false,
         );
         $this->fill_notice = $quiz->lastFillNotice();
     } catch (ValidationException $e) {
@@ -529,9 +530,47 @@ $toggleTranslation = function (int $senseId) {
     $this->show_translation_for = $current;
 };
 
-$openDetails = function (int $senseId) {
+$openDetails = function (int $senseId, PluralQuizService $quiz) {
+    if ($this->details_sense_id === $senseId) {
+        $this->details_sense_id = null;
+        $this->search_detail = null;
+
+        return;
+    }
+
     $this->search_detail = null;
-    $this->details_sense_id = $this->details_sense_id === $senseId ? null : $senseId;
+
+    $extras = $quiz->senseDetails($senseId, $this->translation_language, auth()->user());
+    $source = $this->phase === 'results' ? $this->results : $this->cards;
+    $base = collect($source)->firstWhere('sense_id', $senseId);
+
+    if ($base !== null) {
+        $this->search_detail = [
+            'sense_id' => (int) $base['sense_id'],
+            'lemma' => (string) $base['lemma'],
+            'article' => (string) ($base['article'] ?? ''),
+            'gender' => $base['gender'] ?? null,
+            'plural_form' => $base['plural_form'] ?? $base['correct_plural'] ?? null,
+            'translation' => $base['translation'] ?? null,
+            'translations' => $extras['translations'] ?? ($base['translations'] ?? []),
+            'examples' => $extras['examples'] ?? [],
+            'collocations' => $extras['collocations'] ?? [],
+            'is_important' => (bool) ($base['is_important'] ?? false),
+            'is_learned' => (bool) ($base['is_learned'] ?? false),
+        ];
+    } else {
+        try {
+            $this->search_detail = app(PluralQuizWordSearchService::class)->details(
+                $senseId,
+                $this->translation_language,
+                auth()->user(),
+            );
+        } catch (ValidationException) {
+            $this->search_detail = null;
+        }
+    }
+
+    $this->details_sense_id = $senseId;
 };
 
 $closeDetails = function () {

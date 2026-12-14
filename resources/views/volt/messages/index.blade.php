@@ -7,14 +7,34 @@ use App\Repositories\Contracts\IMessageRepository;
 use App\Support\Seo;
 
 state([
-    'conversations'      => [],
-    'activeConversation' => null,
-    'messages'           => [],
-    'newMessage'         => '',
+    'conversations' => [],
+    'messages'      => [],
+    'newMessage'    => '',
 ]);
+
+// Keep the active thread id server-owned so clients cannot swap conversation keys.
+state([
+    'activeConversation' => null,
+])->locked();
 
 $refreshConversations = function () {
     $this->conversations = app(IConversationRepository::class)->forUser(auth()->id());
+};
+
+$authorizedActiveConversation = function (): ?Conversation {
+    if (! $this->activeConversation) {
+        return null;
+    }
+
+    $conversation = Conversation::query()->find((int) $this->activeConversation);
+    if (! $conversation || ! $conversation->userCanAccess(auth()->id())) {
+        $this->activeConversation = null;
+        $this->messages = [];
+
+        return null;
+    }
+
+    return $conversation;
 };
 
 mount(function () {
@@ -29,11 +49,12 @@ mount(function () {
 });
 
 hydrate(function () {
-    // Eloquent relations are dropped on rehydration; refresh once per request.
+    // Re-scope conversations for the authenticated user; relations are dropped on rehydration.
     $this->refreshConversations();
 
-    if ($this->activeConversation) {
-        $this->messages = app(IMessageRepository::class)->forConversation($this->activeConversation);
+    $conversation = $this->authorizedActiveConversation();
+    if ($conversation) {
+        $this->messages = app(IMessageRepository::class)->forConversation($conversation->id);
     }
 });
 
@@ -43,6 +64,9 @@ $selectConversation = function (int $conversationId) {
     $conversation = Conversation::find($conversationId);
 
     if (! $conversation || ! $conversation->userCanAccess(auth()->id())) {
+        $this->activeConversation = null;
+        $this->messages = [];
+
         return;
     }
 
@@ -54,7 +78,7 @@ $selectConversation = function (int $conversationId) {
     }
 
     $this->activeConversation = $conversationId;
-    $this->messages           = app(IMessageRepository::class)->forConversation($conversationId);
+    $this->messages = app(IMessageRepository::class)->forConversation($conversationId);
     app(IMessageRepository::class)->markRead($conversationId, auth()->id());
 };
 
@@ -69,9 +93,8 @@ $sendMessage = function () {
         return;
     }
 
-    $conversation = Conversation::find($this->activeConversation);
-
-    if (! $conversation || ! $conversation->userCanAccess(auth()->id())) {
+    $conversation = $this->authorizedActiveConversation();
+    if (! $conversation) {
         abort(403);
     }
 

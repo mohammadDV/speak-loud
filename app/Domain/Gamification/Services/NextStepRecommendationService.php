@@ -9,6 +9,7 @@ use App\Domain\Gamification\Support\ActivityRegistry;
 use App\Domain\Learning\Services\LearningInsightsService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 
 final class NextStepRecommendationService
 {
@@ -22,12 +23,29 @@ final class NextStepRecommendationService
 
     public function forUser(User $user): NextStepRecommendation
     {
+        $ttl = (int) config('gamification.recommendations.cache_ttl', 30);
+        if ($ttl <= 0) {
+            return $this->buildForUser($user);
+        }
+
+        /** @var array<string, mixed> $payload */
+        $payload = Cache::remember(
+            'gamification.next-step.'.$user->id,
+            $ttl,
+            fn (): array => $this->buildForUser($user)->toArray(),
+        );
+
+        return NextStepRecommendation::fromArray($payload);
+    }
+
+    public function buildForUser(User $user): NextStepRecommendation
+    {
         $profile = $this->profiles->forUser($user);
         $timezone = $profile->timezone ?: (string) config('gamification.default_user_timezone', 'Europe/Berlin');
         $today = CarbonImmutable::now($timezone)->toDateString();
         $daily = UserDailyActivity::query()
             ->where('user_id', $user->id)
-            ->whereDate('activity_date', $today)
+            ->where('activity_date', $today)
             ->first();
         $goal = $this->goals->progress($daily, $profile);
         $streak = $this->streaks->status($profile);

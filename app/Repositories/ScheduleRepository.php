@@ -6,6 +6,7 @@ use App\Models\Claim;
 use App\Models\Schedule;
 use App\Repositories\Contracts\IScheduleRepository;
 use Illuminate\Contracts\Pagination\Paginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -53,6 +54,73 @@ class ScheduleRepository implements IScheduleRepository
 
     public function searchOpenSchedules(array $filters, ?int $viewerId): Paginator
     {
+        $query = $this->openDiscoverQuery($viewerId);
+
+        if (! empty($filters['language_id'])) {
+            $query->where('schedules.language_id', $filters['language_id']);
+        }
+
+        if (! empty($filters['type'])) {
+            $query->where('schedules.type', $filters['type']);
+        }
+
+        if (! empty($filters['level'])) {
+            $query->whereHas('user.languages', function ($q) use ($filters) {
+                $q->whereColumn('user_languages.language_id', 'schedules.language_id')
+                    ->where('user_languages.level', $filters['level']);
+            });
+        }
+
+        if (! empty($filters['country_code'])) {
+            $query->whereHas('user.profile', fn ($q) => $q->where('country_code', strtoupper($filters['country_code'])));
+        }
+
+        if (! empty($filters['search'])) {
+            $search = '%'.$filters['search'].'%';
+            $query->where(function ($q) use ($search) {
+                $q->where('schedules.description', 'like', $search)
+                    ->orWhereHas('user.profile', fn ($profile) => $profile->where('display_name', 'like', $search));
+            });
+        }
+
+        if (! empty($filters['interest_ids'])) {
+            $interestIds = array_values(array_filter(array_map('intval', (array) $filters['interest_ids'])));
+
+            if ($interestIds !== []) {
+                $query->whereHas('user.interests', fn ($q) => $q->whereIn('interests.id', $interestIds));
+            }
+        }
+
+        return $query
+            ->latest('schedules.created_at')
+            ->simplePaginate(20, ['*'], 'page', $filters['page'] ?? 1);
+    }
+
+    public function findOpenSchedulesByIds(array $ids, ?int $viewerId): Collection
+    {
+        $ids = array_values(array_unique(array_map(static fn (mixed $id): int => (int) $id, $ids)));
+        if ($ids === []) {
+            return collect();
+        }
+
+        $schedules = $this->openDiscoverQuery($viewerId)
+            ->whereIn('schedules.id', $ids)
+            ->get()
+            ->keyBy('id');
+
+        return collect($ids)
+            ->map(fn (int $id) => $schedules->get($id))
+            ->filter()
+            ->values();
+    }
+
+    /**
+     * Shared discover constraints (capacity, future one-offs, viewer blocks/claims).
+     *
+     * @return Builder<Schedule>
+     */
+    private function openDiscoverQuery(?int $viewerId)
+    {
         $with = [
             'user.profile',
             'user.interests',
@@ -97,44 +165,7 @@ class ScheduleRepository implements IScheduleRepository
                     ->whereIn('status', ['pending', 'accepted']));
         }
 
-        if (! empty($filters['language_id'])) {
-            $query->where('schedules.language_id', $filters['language_id']);
-        }
-
-        if (! empty($filters['type'])) {
-            $query->where('schedules.type', $filters['type']);
-        }
-
-        if (! empty($filters['level'])) {
-            $query->whereHas('user.languages', function ($q) use ($filters) {
-                $q->whereColumn('user_languages.language_id', 'schedules.language_id')
-                    ->where('user_languages.level', $filters['level']);
-            });
-        }
-
-        if (! empty($filters['country_code'])) {
-            $query->whereHas('user.profile', fn ($q) => $q->where('country_code', strtoupper($filters['country_code'])));
-        }
-
-        if (! empty($filters['search'])) {
-            $search = '%'.$filters['search'].'%';
-            $query->where(function ($q) use ($search) {
-                $q->where('schedules.description', 'like', $search)
-                    ->orWhereHas('user.profile', fn ($profile) => $profile->where('display_name', 'like', $search));
-            });
-        }
-
-        if (! empty($filters['interest_ids'])) {
-            $interestIds = array_values(array_filter(array_map('intval', (array) $filters['interest_ids'])));
-
-            if ($interestIds !== []) {
-                $query->whereHas('user.interests', fn ($q) => $q->whereIn('interests.id', $interestIds));
-            }
-        }
-
-        return $query
-            ->latest('schedules.created_at')
-            ->simplePaginate(20, ['*'], 'page', $filters['page'] ?? 1);
+        return $query;
     }
 
     public function openSchedulesForHost(int $hostId, ?int $viewerId): Collection

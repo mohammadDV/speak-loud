@@ -41,9 +41,12 @@ mount(function (int $id) {
 });
 
 hydrate(function () {
-    if ($this->conversation) {
-        $this->conversation->loadMissing(['userA.profile', 'userB.profile']);
+    if (! $this->conversation) {
+        return;
     }
+
+    $this->authorize('view', $this->conversation);
+    $this->conversation->loadMissing(['userA.profile', 'userB.profile']);
 });
 
 title(fn () => Seo::pageTitle('Conversation'));

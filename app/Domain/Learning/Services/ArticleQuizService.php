@@ -14,6 +14,7 @@ use App\Domain\Learning\Models\UserSenseFlag;
 use App\Models\Language;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
 class ArticleQuizService
@@ -34,9 +35,14 @@ class ArticleQuizService
      */
     public function levels(): Collection
     {
-        return DifficultyLevel::query()
-            ->orderBy('sort_order')
-            ->get(['id', 'code', 'name', 'sort_order']);
+        /** @var Collection<int, DifficultyLevel> $levels */
+        $levels = Cache::remember('article-quiz:levels:v1', 3600, function (): Collection {
+            return DifficultyLevel::query()
+                ->orderBy('sort_order')
+                ->get(['id', 'code', 'name', 'sort_order']);
+        });
+
+        return $levels;
     }
 
     /**
@@ -120,6 +126,7 @@ class ArticleQuizService
         ?User $user = null,
         ?string $focus = null,
         array $focusedSenseIds = [],
+        bool $withExtras = true,
     ): array {
         $this->lastFillNotice = null;
         $levelCodes = $this->normalizeLevelCodes($levelCodes);
@@ -142,7 +149,7 @@ class ArticleQuizService
 
         $wordCount = min($wordCount, count($pool));
         $selectedIds = $this->selectFromPool($pool, $wordCount, $user, SenseFlagContext::Article, $focus, $focusedSenseIds);
-        $cards = $this->hydrateCards($selectedIds, $translationLanguageCode, $user);
+        $cards = $this->hydrateCards($selectedIds, $translationLanguageCode, $user, withExtras: $withExtras);
 
         if (count($cards) < 5) {
             throw ValidationException::withMessages([
@@ -157,6 +164,61 @@ class ArticleQuizService
         }
 
         return $cards;
+    }
+
+    /**
+     * Lean prompt deck for Article Hug: same pool/select as buildQuiz, no extras payload.
+     *
+     * @param  list<string>  $levelCodes
+     * @param  list<string>  $categoryCodes
+     * @param  list<int>  $focusedSenseIds
+     * @return list<array{sense_id: int, lemma: string}>
+     */
+    public function buildPromptQuiz(
+        int $wordCount,
+        array $levelCodes,
+        array $categoryCodes,
+        string $translationLanguageCode,
+        ?User $user = null,
+        ?string $focus = null,
+        array $focusedSenseIds = [],
+    ): array {
+        $this->lastFillNotice = null;
+        $levelCodes = $this->normalizeLevelCodes($levelCodes);
+        $categoryCodes = $this->normalizeCategoryCodes($categoryCodes);
+
+        $this->assertWordCount($wordCount);
+        $this->assertLevels($levelCodes);
+        $this->assertCategories($categoryCodes);
+        $this->assertTranslationLanguage($translationLanguageCode);
+
+        $pool = $this->quizCache->rememberPool($levelCodes, $categoryCodes, function () use ($levelCodes, $categoryCodes) {
+            return $this->queryPool($levelCodes, $categoryCodes);
+        });
+
+        if (count($pool) < 5) {
+            throw ValidationException::withMessages([
+                'word_count' => 'Not enough German nouns match these filters. Try other levels or categories.',
+            ]);
+        }
+
+        $wordCount = min($wordCount, count($pool));
+        $selectedIds = $this->selectFromPool($pool, $wordCount, $user, SenseFlagContext::Article, $focus, $focusedSenseIds);
+        $cards = $this->hydrateCards($selectedIds, $translationLanguageCode, $user, withExtras: false);
+
+        if (count($cards) < 5) {
+            throw ValidationException::withMessages([
+                'word_count' => 'Not enough German nouns match these filters. Try other levels or categories.',
+            ]);
+        }
+
+        if (count($cards) !== count($selectedIds)) {
+            throw ValidationException::withMessages([
+                'word_count' => 'Some quiz words became unavailable. Please try again.',
+            ]);
+        }
+
+        return $this->toQuizPromptCards($cards);
     }
 
     /**
@@ -214,7 +276,7 @@ class ArticleQuizService
             ]);
         }
 
-        $cards = $this->hydrateCards($senseIdsInOrder, $translationLanguageCode, $user);
+        $cards = $this->hydrateCards($senseIdsInOrder, $translationLanguageCode, $user, withExtras: false);
         $cardsById = collect($cards)->keyBy('sense_id');
 
         $results = [];
@@ -253,8 +315,8 @@ class ArticleQuizService
                 'translations' => $card['translations'],
                 'gender' => $card['gender'],
                 'plural_form' => $card['plural_form'],
-                'examples' => $card['examples'],
-                'collocations' => $card['collocations'],
+                'examples' => [],
+                'collocations' => [],
                 'is_important' => $card['is_important'],
                 'is_learned' => $card['is_learned'],
             ];
@@ -267,6 +329,32 @@ class ArticleQuizService
             'correct_count' => $correct,
             'incorrect_count' => $total - $correct,
             'percentage' => (int) round(($correct / $total) * 100),
+        ];
+    }
+
+    /**
+     * Lazy-load examples/collocations for a results-row details panel.
+     *
+     * @return array{
+     *     translations: list<string>,
+     *     examples: list<array{sentence: string, translation: string|null}>,
+     *     collocations: list<array{phrase: string, translation: string|null}>
+     * }|null
+     */
+    public function senseDetails(int $senseId, string $translationLanguageCode, ?User $user = null): ?array
+    {
+        $cards = $this->hydrateCards([$senseId], $translationLanguageCode, $user, withExtras: true);
+
+        if ($cards === []) {
+            return null;
+        }
+
+        $card = $cards[0];
+
+        return [
+            'translations' => $card['translations'],
+            'examples' => $card['examples'],
+            'collocations' => $card['collocations'],
         ];
     }
 
@@ -474,8 +562,12 @@ class ArticleQuizService
      *     is_learned: bool
      * }>
      */
-    public function hydrateCards(array $senseIds, string $translationLanguageCode, ?User $user = null): array
-    {
+    public function hydrateCards(
+        array $senseIds,
+        string $translationLanguageCode,
+        ?User $user = null,
+        bool $withExtras = true,
+    ): array {
         $senseIds = array_map(static fn (mixed $id): int => (int) $id, $senseIds);
 
         if ($senseIds === []) {
@@ -496,32 +588,37 @@ class ArticleQuizService
         $language = Language::query()->where('code', $translationLanguageCode)->first();
         $languageId = $language?->id;
 
+        $with = [
+            'lexeme:id,lemma',
+            'germanNounDetail:id,sense_id,article,grammatical_gender,plural_form',
+            'translations' => fn ($q) => $q
+                ->select(['id', 'sense_id', 'target_language_id', 'translation_text', 'sort_order', 'status'])
+                ->when($languageId, fn ($q) => $q->where('target_language_id', $languageId))
+                ->where('status', ContentStatus::Published->value)
+                ->orderBy('sort_order'),
+        ];
+
+        if ($withExtras) {
+            $with['examples'] = fn ($q) => $q
+                ->select(['id', 'sense_id', 'sentence', 'sort_order', 'status'])
+                ->where('status', ContentStatus::Published->value)
+                ->orderBy('sort_order')
+                ->limit(self::MAX_EXAMPLES_PER_CARD);
+            $with['examples.translations'] = fn ($q) => $q
+                ->select(['id', 'example_id', 'language_id', 'translation'])
+                ->when($languageId, fn ($q) => $q->where('language_id', $languageId));
+            $with['collocations'] = fn ($q) => $q
+                ->select(['id', 'sense_id', 'phrase', 'sort_order', 'status'])
+                ->where('status', ContentStatus::Published->value)
+                ->orderBy('sort_order')
+                ->limit(self::MAX_COLLOCATIONS_PER_CARD);
+            $with['collocations.translations'] = fn ($q) => $q
+                ->select(['id', 'collocation_id', 'language_id', 'translation'])
+                ->when($languageId, fn ($q) => $q->where('language_id', $languageId));
+        }
+
         $senses = Sense::query()
-            ->with([
-                'lexeme:id,lemma',
-                'germanNounDetail:id,sense_id,article,grammatical_gender,plural_form',
-                'translations' => fn ($q) => $q
-                    ->select(['id', 'sense_id', 'target_language_id', 'translation_text', 'sort_order', 'status'])
-                    ->when($languageId, fn ($q) => $q->where('target_language_id', $languageId))
-                    ->where('status', ContentStatus::Published->value)
-                    ->orderBy('sort_order'),
-                'examples' => fn ($q) => $q
-                    ->select(['id', 'sense_id', 'sentence', 'sort_order', 'status'])
-                    ->where('status', ContentStatus::Published->value)
-                    ->orderBy('sort_order')
-                    ->limit(self::MAX_EXAMPLES_PER_CARD),
-                'examples.translations' => fn ($q) => $q
-                    ->select(['id', 'example_id', 'language_id', 'translation'])
-                    ->when($languageId, fn ($q) => $q->where('language_id', $languageId)),
-                'collocations' => fn ($q) => $q
-                    ->select(['id', 'sense_id', 'phrase', 'sort_order', 'status'])
-                    ->where('status', ContentStatus::Published->value)
-                    ->orderBy('sort_order')
-                    ->limit(self::MAX_COLLOCATIONS_PER_CARD),
-                'collocations.translations' => fn ($q) => $q
-                    ->select(['id', 'collocation_id', 'language_id', 'translation'])
-                    ->when($languageId, fn ($q) => $q->where('language_id', $languageId)),
-            ])
+            ->with($with)
             ->whereIn('id', $senseIds)
             ->get()
             ->keyBy('id');
@@ -533,26 +630,34 @@ class ArticleQuizService
                 continue;
             }
 
-            $card = $this->quizCache->rememberCard($senseId, $translationLanguageCode, function () use ($sense, $senseId) {
+            $cacheKeyLanguage = $withExtras
+                ? $translationLanguageCode
+                : $translationLanguageCode.':slim';
+
+            $card = $this->quizCache->rememberCard($senseId, $cacheKeyLanguage, function () use ($sense, $senseId, $withExtras): array {
                 $translations = $sense->translations
                     ->pluck('translation_text')
                     ->filter()
                     ->values()
                     ->all();
 
-                $examples = $sense->examples
-                    ->take(self::MAX_EXAMPLES_PER_CARD)
-                    ->map(fn ($example): array => [
-                        'sentence' => (string) $example->sentence,
-                        'translation' => $example->translations->first()?->translation,
-                    ])->values()->all();
+                $examples = [];
+                $collocations = [];
+                if ($withExtras) {
+                    $examples = $sense->examples
+                        ->take(self::MAX_EXAMPLES_PER_CARD)
+                        ->map(fn ($example): array => [
+                            'sentence' => (string) $example->sentence,
+                            'translation' => $example->translations->first()?->translation,
+                        ])->values()->all();
 
-                $collocations = $sense->collocations
-                    ->take(self::MAX_COLLOCATIONS_PER_CARD)
-                    ->map(fn ($collocation): array => [
-                        'phrase' => (string) $collocation->phrase,
-                        'translation' => $collocation->translations->first()?->translation,
-                    ])->values()->all();
+                    $collocations = $sense->collocations
+                        ->take(self::MAX_COLLOCATIONS_PER_CARD)
+                        ->map(fn ($collocation): array => [
+                            'phrase' => (string) $collocation->phrase,
+                            'translation' => $collocation->translations->first()?->translation,
+                        ])->values()->all();
+                }
 
                 $article = strtolower((string) EnumValue::string($sense->germanNounDetail?->article));
 

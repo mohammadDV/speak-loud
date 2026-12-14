@@ -52,7 +52,7 @@ final class XpTransactionService
     {
         return (int) XpTransaction::query()
             ->where('user_id', $userId)
-            ->whereDate('local_date', $localDate)
+            ->where('local_date', $localDate)
             ->whereIn('reason', array_map(
                 static fn (XpReason $reason): string => $reason->value,
                 array_filter(XpReason::cases(), static fn (XpReason $reason): bool => $reason->isActivityXp()),

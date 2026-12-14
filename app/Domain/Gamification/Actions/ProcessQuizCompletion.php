@@ -14,6 +14,7 @@ use App\Domain\Gamification\Support\ActivityRegistry;
 use App\Domain\Learning\Events\QuizCompleted;
 use App\Domain\Learning\Services\QuizCompletionVerifier;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -261,6 +262,8 @@ final class ProcessQuizCompletion
         if ($result['already_processed'] === true) {
             return $result['processed'];
         }
+
+        Cache::forget('gamification.next-step.'.$event->userId);
 
         $totalAwarded = array_sum($result['xp_awarded']);
         if ($totalAwarded > 0) {

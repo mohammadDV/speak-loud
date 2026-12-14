@@ -6,6 +6,7 @@ use App\Domain\Gamification\Models\UserDailyActivity;
 use App\Domain\Gamification\Services\GamificationProfileService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -13,7 +14,6 @@ final class ChangeDailyGoal
 {
     public function __construct(
         private readonly GamificationProfileService $profiles,
-        private readonly EvaluateDailyGoal $evaluateDailyGoal,
     ) {}
 
     public function execute(User $user, int $dailyGoal): void
@@ -38,18 +38,24 @@ final class ChangeDailyGoal
 
             $daily = UserDailyActivity::query()
                 ->where('user_id', $user->id)
-                ->whereDate('activity_date', $today)
+                ->where('activity_date', $today)
                 ->first();
 
+            // Update today's target only. Never award completion bonuses from a mid-day
+            // goal change — that would let users lower the goal after earning XP.
             if ($daily !== null && $daily->goal_completed_at === null) {
                 $daily->daily_goal = $dailyGoal;
-                $daily->save();
-                $result = $this->evaluateDailyGoal->execute($profile, $daily->fresh());
-                if ($result['bonus'] > 0) {
-                    $profile->total_xp += $result['bonus'];
-                    $profile->save();
+
+                // If earned XP already meets the new (possibly lowered) goal, seal the day
+                // without paying the bonus so the next quiz cannot claim it either.
+                if ($daily->xp_earned >= $dailyGoal) {
+                    $daily->goal_completed_at = now();
                 }
+
+                $daily->save();
             }
+
+            Cache::forget('gamification.next-step.'.$user->id);
         });
     }
 }

@@ -1,13 +1,12 @@
 <?php
 
 use App\Support\Seo;
-use function Livewire\Volt\{state, mount, computed, title, hydrate};
+use function Livewire\Volt\{state, mount, computed, title};
 use App\Actions\SendClaim;
 use App\Models\Schedule;
 use App\Repositories\Contracts\IScheduleRepository;
 use App\Support\CountryCodes;
 use App\Support\LookupCache;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 state([
     'search'                => '',
@@ -16,16 +15,18 @@ state([
     'country_code'          => '',
     'type'                  => '',
     'selected_interest_ids' => [],
-    'languages'             => [],
-    'allInterests'          => [],
-    'schedulesPage'         => 1,
-    'loadedSchedules'       => [],
     'hasMoreSchedules'      => false,
     'scrollLoadEnabled'     => false,
     'showClaimModal'        => false,
     'claimScheduleId'       => null,
     'claimMessage'          => '',
 ]);
+
+// Keep pagination cursors server-owned so clients cannot inject arbitrary schedule IDs.
+state([
+    'schedulesPage'     => 1,
+    'loadedScheduleIds' => [],
+])->locked();
 
 $loadSchedules = function (bool $append = false) {
     $paginator = app(IScheduleRepository::class)->searchOpenSchedules([
@@ -38,10 +39,15 @@ $loadSchedules = function (bool $append = false) {
         'page'         => $this->schedulesPage,
     ], auth()->id());
 
+    $ids = array_map(
+        static fn (Schedule $schedule): int => (int) $schedule->id,
+        $paginator->items(),
+    );
+
     if ($append) {
-        $this->loadedSchedules = [...$this->loadedSchedules, ...$paginator->items()];
+        $this->loadedScheduleIds = [...$this->loadedScheduleIds, ...$ids];
     } else {
-        $this->loadedSchedules = $paginator->items();
+        $this->loadedScheduleIds = $ids;
     }
 
     $this->hasMoreSchedules = $paginator->hasMorePages();
@@ -75,8 +81,6 @@ mount(function () {
         'seoUrl'         => route('discover'),
     ]);
 
-    $this->languages = LookupCache::activeLanguages();
-    $this->allInterests = LookupCache::interests();
     $this->loadSchedules();
 
     if (auth()->check() && session()->has('pending_claim_schedule_id')) {
@@ -91,39 +95,16 @@ mount(function () {
     }
 });
 
-hydrate(function () {
-    $this->languages = LookupCache::activeLanguages();
-    $this->allInterests = LookupCache::interests();
-
-    $schedules = collect($this->loadedSchedules)->filter(fn ($schedule) => $schedule instanceof Schedule);
-
-    if ($schedules->isEmpty()) {
-        return;
-    }
-
-    $with = [
-        'user.profile',
-        'user.interests',
-        'user.languages.language',
-        'language',
-        'recurringRule',
-        'oneTimeSlot',
-    ];
-
-    if (auth()->check()) {
-        $viewerId = auth()->id();
-        $with['claims'] = fn ($q) => $q
-            ->where('sender_id', $viewerId)
-            ->whereIn('status', ['pending', 'accepted']);
-    }
-
-    (new EloquentCollection($schedules->all()))->load($with);
-    (new EloquentCollection($schedules->all()))->loadCount([
-        'claims as accepted_claims_count' => fn ($q) => $q->where('status', 'accepted'),
-    ]);
-});
-
 title(fn () => Seo::pageTitle('Discover practice partners'));
+
+$languages = computed(fn () => LookupCache::activeLanguages());
+
+$allInterests = computed(fn () => LookupCache::interests());
+
+$loadedSchedules = computed(function () {
+    return app(IScheduleRepository::class)
+        ->findOpenSchedulesByIds($this->loadedScheduleIds, auth()->id());
+});
 
 $myInterestIds = computed(function () {
     if (! auth()->check()) {
@@ -257,6 +238,12 @@ $sendClaim = function (SendClaim $action) {
         'message'     => trim($this->claimMessage) ?: null,
     ]);
 
+    $claimedId = (int) $schedule->id;
+    $this->loadedScheduleIds = array_values(array_filter(
+        $this->loadedScheduleIds,
+        static fn (mixed $id): bool => (int) $id !== $claimedId,
+    ));
+
     $this->closeClaimModal();
 };
 
@@ -291,11 +278,11 @@ $sendClaim = function (SendClaim $action) {
         </flux:button>
     </div>
 
-    @if ($loadedSchedules === [])
+    @if ($this->loadedSchedules->isEmpty())
         <p class="text-[#3D2B1F]/50 text-center py-16" data-tour="discover-slot">No open slots match your filters. Try fewer interests, another language, or check back later.</p>
     @else
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-stretch">
-            @foreach ($loadedSchedules as $schedule)
+            @foreach ($this->loadedSchedules as $schedule)
                 <x-open-schedule-card :schedule="$schedule" layout="grid" wire:key="discover-schedule-{{ $schedule->id }}" :data-tour="$loop->first ? 'discover-slot' : null" />
             @endforeach
         </div>
@@ -359,7 +346,7 @@ $sendClaim = function (SendClaim $action) {
 
                 <flux:select wire:model="language_id" label="Practice language">
                     <flux:select.option value="">Any language</flux:select.option>
-                    @foreach ($languages as $lang)
+                    @foreach ($this->languages as $lang)
                         <flux:select.option value="{{ $lang->id }}">{{ $lang->name_en }}</flux:select.option>
                     @endforeach
                 </flux:select>
@@ -405,7 +392,7 @@ $sendClaim = function (SendClaim $action) {
                     @endauth
 
                     <div class="max-h-40 overflow-y-auto space-y-1.5 pr-1">
-                        @foreach ($allInterests as $interest)
+                        @foreach ($this->allInterests as $interest)
                             <label class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-[#3D2B1F] hover:bg-[#FFF0E0] has-[:checked]:bg-[#FF8C42]/10">
                                 <input
                                     type="checkbox"

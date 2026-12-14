@@ -73,7 +73,7 @@ $loadDeck = function (ArticleQuizService $quiz): bool {
         : [$this->selected_level];
 
     try {
-        $built = $quiz->buildQuiz(
+        $this->cards = $quiz->buildPromptQuiz(
             20,
             $levelCodes,
             [],
@@ -92,7 +92,6 @@ $loadDeck = function (ArticleQuizService $quiz): bool {
 
     RateLimiter::hit($throttleKey, 60);
 
-    $this->cards = $quiz->toQuizPromptCards($built);
     $this->quiz_sense_ids = array_map(
         static fn (array $card): int => (int) $card['sense_id'],
         $this->cards,

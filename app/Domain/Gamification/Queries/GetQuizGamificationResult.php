@@ -48,7 +48,7 @@ final class GetQuizGamificationResult
         $streak = $this->streaks->status($profile);
         $daily = UserDailyActivity::query()
             ->where('user_id', $user->id)
-            ->whereDate('activity_date', $processed->local_date->toDateString())
+            ->where('activity_date', $processed->local_date->toDateString())
             ->first();
         $goal = $this->goals->progress($daily, $profile);
         $nextStep = null;

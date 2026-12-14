@@ -8,8 +8,8 @@ use App\Repositories\Contracts\IBlogPostRepository;
 state(['post' => null]);
 
 mount(function (string $slug) {
-    $this->post = app(IBlogPostRepository::class)->findBySlug($slug);
-    if (!$this->post || $this->post->status !== 'published') {
+    $this->post = app(IBlogPostRepository::class)->findPublishedBySlug($slug);
+    if (! $this->post) {
         abort(404);
     }
 
@@ -22,7 +22,12 @@ hydrate([
             return null;
         }
 
-        return $post->loadMissing(['author.profile', 'category', 'tags']);
+        $published = app(IBlogPostRepository::class)->findPublishedById((int) $post->id);
+        if (! $published) {
+            abort(404);
+        }
+
+        return $published;
     },
 ]);
 

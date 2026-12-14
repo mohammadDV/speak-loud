@@ -60,6 +60,7 @@ updated([
 ]);
 
 hydrate(function () {
+    // Re-scope from the authenticated user so list state cannot drift across requests.
     $this->refreshClaims();
 });
 

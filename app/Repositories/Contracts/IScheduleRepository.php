@@ -24,5 +24,11 @@ interface IScheduleRepository
 
     public function searchOpenSchedules(array $filters, ?int $viewerId): Paginator;
 
+    /**
+     * @param  list<int>  $ids
+     * @return Collection<int, Schedule>
+     */
+    public function findOpenSchedulesByIds(array $ids, ?int $viewerId): Collection;
+
     public function openSchedulesForHost(int $hostId, ?int $viewerId): Collection;
 }

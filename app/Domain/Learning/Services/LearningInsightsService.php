@@ -18,10 +18,23 @@ final class LearningInsightsService
      */
     public function importantUnlearnedCounts(User $user): array
     {
+        $counts = UserSenseFlag::query()
+            ->where('user_id', $user->id)
+            ->where('is_important', true)
+            ->where('is_learned', false)
+            ->whereIn('context', [
+                SenseFlagContext::Article->value,
+                SenseFlagContext::Meaning->value,
+                SenseFlagContext::Plural->value,
+            ])
+            ->selectRaw('context, COUNT(DISTINCT sense_id) as aggregate')
+            ->groupBy('context')
+            ->pluck('aggregate', 'context');
+
         return [
-            'article' => $this->flagCount($user, SenseFlagContext::Article, important: true, learned: false),
-            'meaning' => $this->flagCount($user, SenseFlagContext::Meaning, important: true, learned: false),
-            'plural' => $this->flagCount($user, SenseFlagContext::Plural, important: true, learned: false),
+            'article' => (int) ($counts[SenseFlagContext::Article->value] ?? 0),
+            'meaning' => (int) ($counts[SenseFlagContext::Meaning->value] ?? 0),
+            'plural' => (int) ($counts[SenseFlagContext::Plural->value] ?? 0),
         ];
     }
 
@@ -146,16 +159,5 @@ final class LearningInsightsService
             })
             ->groupBy('article_quiz_answers.sense_id')
             ->havingRaw('COUNT(*) >= ?', [$minMistakes]);
-    }
-
-    private function flagCount(User $user, SenseFlagContext $context, bool $important, bool $learned): int
-    {
-        return (int) UserSenseFlag::query()
-            ->where('user_id', $user->id)
-            ->where('context', $context)
-            ->where('is_important', $important)
-            ->where('is_learned', $learned)
-            ->distinct('sense_id')
-            ->count('sense_id');
     }
 }

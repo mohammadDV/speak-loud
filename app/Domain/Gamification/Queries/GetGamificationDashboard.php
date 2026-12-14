@@ -32,7 +32,7 @@ final class GetGamificationDashboard
         $today = now($timezone)->toDateString();
         $daily = UserDailyActivity::query()
             ->where('user_id', $user->id)
-            ->whereDate('activity_date', $today)
+            ->where('activity_date', $today)
             ->first();
         $period = CompetitionPeriod::forDate();
         $weeklyXp = (int) XpTransaction::query()

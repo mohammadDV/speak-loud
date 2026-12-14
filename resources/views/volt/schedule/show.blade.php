@@ -76,7 +76,15 @@ mount(function (Schedule $schedule, SyncScheduleGroupChat $syncGroupChat) {
 
 hydrate([
     'schedule' => function (?Schedule $schedule) {
-        return $schedule ? $this->loadScheduleRelations($schedule) : null;
+        if (! $schedule) {
+            return null;
+        }
+
+        if (! ScheduleAccess::canView($schedule, auth()->id())) {
+            abort(403);
+        }
+
+        return $this->loadScheduleRelations($schedule);
     },
 ]);
 

@@ -11,7 +11,8 @@ return [
     'default_user_timezone' => 'Europe/Berlin',
 
     'processing' => [
-        'mode' => 'sync', // 'sync' | 'queue'
+        // Prefer queue in production; tests force sync via phpunit.xml.
+        'mode' => env('GAMIFICATION_PROCESSING_MODE', 'queue'), // 'sync' | 'queue'
     ],
 
     // Global scoring defaults (singular keys).
@@ -101,6 +102,7 @@ return [
 
     'recommendations' => [
         'enabled' => true,
+        'cache_ttl' => 30,
         'short_quiz_questions' => 5,
         'default_questions' => 10,
         'focus_questions_max' => 10,

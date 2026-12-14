@@ -2,8 +2,11 @@
 
 namespace App\Domain\Gamification\Actions;
 
+use App\Domain\Gamification\Models\UserDailyActivity;
 use App\Domain\Gamification\Services\GamificationProfileService;
 use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -41,7 +44,13 @@ final class UpdateGamificationSettings
             $profile = $this->profiles->lockForUser($user->id);
 
             if (array_key_exists('timezone', $data)) {
-                $profile->timezone = (string) $data['timezone'];
+                $newTimezone = (string) $data['timezone'];
+                $oldTimezone = $profile->timezone ?: (string) config('gamification.default_user_timezone', 'Europe/Berlin');
+
+                if ($newTimezone !== $oldTimezone) {
+                    $this->assertTimezoneChangeAllowed($user->id, $oldTimezone, $newTimezone);
+                    $profile->timezone = $newTimezone;
+                }
             }
             if (array_key_exists('show_on_leaderboard', $data)) {
                 $profile->show_on_leaderboard = (bool) $data['show_on_leaderboard'];
@@ -51,6 +60,33 @@ final class UpdateGamificationSettings
             }
 
             $profile->save();
+            Cache::forget('gamification.next-step.'.$user->id);
         });
+    }
+
+    private function assertTimezoneChangeAllowed(int $userId, string $oldTimezone, string $newTimezone): void
+    {
+        $oldToday = CarbonImmutable::now($oldTimezone)->toDateString();
+        $newToday = CarbonImmutable::now($newTimezone)->toDateString();
+
+        if ($newToday <= $oldToday) {
+            return;
+        }
+
+        $hasActivityToday = UserDailyActivity::query()
+            ->where('user_id', $userId)
+            ->where('activity_date', $oldToday)
+            ->where(function ($query): void {
+                $query->where('xp_earned', '>', 0)
+                    ->orWhere('questions_answered', '>', 0)
+                    ->orWhere('qualifying_activity_count', '>', 0);
+            })
+            ->exists();
+
+        if ($hasActivityToday) {
+            throw ValidationException::withMessages([
+                'timezone' => 'You already have activity today. Change timezone after that day ends in your current timezone.',
+            ]);
+        }
     }
 }
