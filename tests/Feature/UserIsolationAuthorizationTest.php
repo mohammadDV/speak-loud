@@ -12,6 +12,7 @@ use App\Models\UserProfile;
 use App\Support\ScheduleAccess;
 use App\Support\ScheduleDescription;
 use Illuminate\Auth\Access\AuthorizationException;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Volt\Volt;
 
 function isolationLanguage(): Language
@@ -129,11 +130,18 @@ test('user cannot send a message into another users conversation via livewire st
         'user_b_id' => max($alice->id, $bob->id),
     ]);
 
-    Volt::actingAs($attacker)->test('messages.index')
-        ->set('activeConversation', $conversation->id)
+    $component = Volt::actingAs($attacker)->test('messages.index');
+
+    // activeConversation is locked — clients cannot swap the thread id directly.
+    expect(fn () => $component->set('activeConversation', $conversation->id))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
+
+    // Opening via action still requires membership; send must not inject.
+    $component
+        ->call('selectConversation', $conversation->id)
+        ->assertSet('activeConversation', null)
         ->set('newMessage', 'Injected message')
-        ->call('sendMessage')
-        ->assertForbidden();
+        ->call('sendMessage');
 
     expect(Message::where('conversation_id', $conversation->id)->count())->toBe(0);
 });
