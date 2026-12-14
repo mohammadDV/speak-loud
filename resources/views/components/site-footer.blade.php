@@ -18,7 +18,9 @@
             @endforeach
         </nav>
         <p class="text-center sm:text-left sm:order-1">
-            © {{ date('Y') }} SpeakLoudMate · Built by
+            © {{ date('Y') }} SpeakLoudMate ·
+            <span class="tabular-nums" title="App version">v{{ config('app.version') }}</span>
+            · Built by
             <a href="https://mohammaddv.com" class="hover:text-[#3D2B1F] transition-colors" rel="noopener noreferrer" target="_blank">mohammaddv</a>
         </p>
     </div>

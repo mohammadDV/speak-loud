@@ -17,6 +17,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Application Version
+    |--------------------------------------------------------------------------
+    |
+    | Shown in the site footer so deploys are easy to verify. Prefer the
+    | committed VERSION file (bumped each release/commit). APP_VERSION may
+    | override it for a one-off environment without changing the file.
+    |
+    */
+
+    'version' => env('APP_VERSION') ?: (
+        is_readable(base_path('VERSION'))
+            ? trim((string) file_get_contents(base_path('VERSION')))
+            : 'dev'
+    ),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
     |
