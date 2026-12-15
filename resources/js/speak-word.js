@@ -1,4 +1,5 @@
 let cachedVoices = [];
+let lastSpeakAt = 0;
 
 function normalizeLang(lang) {
     return String(lang || '')
@@ -66,7 +67,6 @@ function waitForVoices() {
         };
 
         window.speechSynthesis?.addEventListener?.('voiceschanged', onChange);
-        // Chrome often needs a second getVoices() after a user gesture.
         refreshVoices();
         setTimeout(finish, 400);
     });
@@ -99,6 +99,10 @@ function scoreVoice(voice, requestedLang) {
         score += 5;
     }
 
+    if (name.includes('enhanced') || name.includes('premium') || name.includes('siri')) {
+        score += 8;
+    }
+
     return score;
 }
 
@@ -122,11 +126,12 @@ function speakNow(text, lang, voices) {
     const locale = normalizeLang(lang) || 'en-US';
     utterance.lang = locale;
     utterance.rate = 0.95;
+    utterance.volume = 1;
 
     const voice = pickVoice(voices, locale);
     if (voice) {
+        // iOS often ignores lang for non-English unless voice is set explicitly.
         utterance.voice = voice;
-        // Keep utterance.lang aligned with the chosen voice (Safari is picky).
         utterance.lang = normalizeLang(voice.lang) || locale;
     }
 
@@ -141,13 +146,13 @@ function speakNow(text, lang, voices) {
     const speak = () => {
         synth.speak(utterance);
 
-        // WebKit on iOS/iPadOS can leave the synth paused after speak().
-        if (appleTouch && synth.paused) {
+        // WebKit can leave the synth paused after speak().
+        if (synth.paused) {
             synth.resume();
         }
     };
 
-    // Mobile browsers require speak() inside the tap call stack.
+    // Mobile browsers require speak() inside the tap/pointer call stack.
     // Desktop Chrome can drop an utterance right after cancel(), so defer only then.
     if (appleTouch || ! wasBusy) {
         speak();
@@ -168,19 +173,100 @@ export function speakWord({ text, lang } = {}) {
         return;
     }
 
-    // Speak synchronously so mobile Safari keeps the tap as a valid user gesture.
+    // getVoices() often fills during the tap gesture on iOS — call here, not earlier.
     const voices = refreshVoices();
     speakNow(utteranceText, lang, voices);
 
-    // Warm the voice list for later taps without delaying this playback.
     if (! voices.length) {
         waitForVoices();
     }
 }
 
+function speakButtonFromEvent(event) {
+    const target = event.target;
+
+    if (! (target instanceof Element)) {
+        return null;
+    }
+
+    return target.closest('[data-speak]');
+}
+
+function onSpeakPointerDown(event) {
+    // Touch / pen must speak here — iOS drops user-activation by the time click fires.
+    if (event.pointerType === 'mouse') {
+        return;
+    }
+
+    if (typeof event.button === 'number' && event.button !== 0) {
+        return;
+    }
+
+    const button = speakButtonFromEvent(event);
+    if (! button) {
+        return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const now = Date.now();
+    if (now - lastSpeakAt < 280) {
+        return;
+    }
+    lastSpeakAt = now;
+
+    speakWord({
+        text: button.getAttribute('data-speak-text') || '',
+        lang: button.getAttribute('data-speak-lang') || '',
+    });
+}
+
+function onSpeakClick(event) {
+    const button = speakButtonFromEvent(event);
+    if (! button) {
+        return;
+    }
+
+    // Touch already handled on pointerdown; ignore the synthetic click.
+    if (lastSpeakAt && Date.now() - lastSpeakAt < 280) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    lastSpeakAt = Date.now();
+
+    speakWord({
+        text: button.getAttribute('data-speak-text') || '',
+        lang: button.getAttribute('data-speak-lang') || '',
+    });
+}
+
+function bindSpeakControls() {
+    if (typeof document === 'undefined') {
+        return;
+    }
+
+    document.addEventListener('pointerdown', onSpeakPointerDown, true);
+    document.addEventListener('click', onSpeakClick, true);
+}
+
 window.SpeakLoudSpeak = speakWord;
 
-if (typeof window !== 'undefined' && window.speechSynthesis) {
-    refreshVoices();
-    window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoices);
+if (typeof window !== 'undefined') {
+    if (window.speechSynthesis) {
+        refreshVoices();
+        window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoices);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bindSpeakControls, { once: true });
+    } else {
+        bindSpeakControls();
+    }
 }
