@@ -12,7 +12,7 @@ function enableTelegramConfig(): void
         'services.telegram.enabled' => true,
         'services.telegram.bot_token' => 'test-bot-token',
         'services.telegram.notif_chat_id' => '@speakloudmate_notif_notification',
-        'services.telegram.error_chat_id' => '@speakloudmate_error_notification',
+        'services.telegram.error_chat_id' => '@speakloudmate_error_notificatio',
         'services.telegram.queue' => 'low',
     ]);
 }
@@ -65,7 +65,7 @@ test('telegram error dispatches job to the error chat', function () {
     TelegramNotifier::error('Something broke');
 
     Bus::assertDispatched(SendTelegramMessage::class, function (SendTelegramMessage $job): bool {
-        return $job->chatId === '@speakloudmate_error_notification'
+        return $job->chatId === '@speakloudmate_error_notificatio'
             && $job->text === 'Something broke';
     });
 });
