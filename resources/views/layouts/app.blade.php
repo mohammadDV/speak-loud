@@ -31,7 +31,7 @@
     </main>
 
     @unless (request()->routeIs('messages', 'messages.*', 'schedules.show'))
-        <x-site-footer class="pb-20 md:pb-0" />
+        <x-site-footer class="pb-20 md:pb-8" />
     @endunless
 
     @if (\App\Support\ProductTour::isAvailableFor(auth()->user()))
