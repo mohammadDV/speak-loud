@@ -35,14 +35,33 @@ class ArticleQuizService
      */
     public function levels(): Collection
     {
-        /** @var Collection<int, DifficultyLevel> $levels */
-        $levels = Cache::remember('article-quiz:levels:v1', 3600, function (): Collection {
+        Cache::forget('article-quiz:levels:v1');
+
+        /** @var list<array<string, mixed>>|mixed $rows */
+        $rows = Cache::remember('article-quiz:levels:v2', 3600, function (): array {
             return DifficultyLevel::query()
                 ->orderBy('sort_order')
-                ->get(['id', 'code', 'name', 'sort_order']);
+                ->get(['id', 'code', 'name', 'sort_order'])
+                ->map(fn (DifficultyLevel $level): array => $level->getAttributes())
+                ->all();
         });
 
-        return $levels;
+        if (! is_array($rows)) {
+            Cache::forget('article-quiz:levels:v2');
+
+            $rows = DifficultyLevel::query()
+                ->orderBy('sort_order')
+                ->get(['id', 'code', 'name', 'sort_order'])
+                ->map(fn (DifficultyLevel $level): array => $level->getAttributes())
+                ->all();
+        }
+
+        return (new DifficultyLevel)->newCollection(
+            array_map(
+                fn (array $attributes): DifficultyLevel => (new DifficultyLevel)->newFromBuilder($attributes),
+                array_values(array_filter($rows, 'is_array')),
+            ),
+        );
     }
 
     /**
