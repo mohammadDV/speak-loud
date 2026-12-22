@@ -94,7 +94,6 @@ return [
     'leaderboard' => [
         'enabled' => true,
         'public' => false,
-        'default_visible' => false,
         'preview_limit' => 10,
         'cache_ttl' => 60,
         'historic_cache_ttl' => 3600,

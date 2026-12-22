@@ -19,7 +19,6 @@ use Illuminate\Support\Carbon;
  * @property int $daily_goal
  * @property Carbon|null $daily_goal_chosen_at
  * @property string $timezone
- * @property bool $show_on_leaderboard
  * @property string|null $leaderboard_display_name
  */
 class UserGamificationProfile extends Model
@@ -36,7 +35,6 @@ class UserGamificationProfile extends Model
         'daily_goal',
         'daily_goal_chosen_at',
         'timezone',
-        'show_on_leaderboard',
         'leaderboard_display_name',
     ];
 
@@ -49,7 +47,6 @@ class UserGamificationProfile extends Model
             'last_activity_date' => 'date',
             'daily_goal' => 'integer',
             'daily_goal_chosen_at' => 'datetime',
-            'show_on_leaderboard' => 'boolean',
         ];
     }
 

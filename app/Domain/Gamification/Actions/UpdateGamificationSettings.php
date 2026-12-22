@@ -17,7 +17,7 @@ final class UpdateGamificationSettings
     ) {}
 
     /**
-     * @param  array{timezone?: string, show_on_leaderboard?: bool, leaderboard_display_name?: string|null}  $data
+     * @param  array{timezone?: string, leaderboard_display_name?: string|null}  $data
      */
     public function execute(User $user, array $data): void
     {
@@ -51,9 +51,6 @@ final class UpdateGamificationSettings
                     $this->assertTimezoneChangeAllowed($user->id, $oldTimezone, $newTimezone);
                     $profile->timezone = $newTimezone;
                 }
-            }
-            if (array_key_exists('show_on_leaderboard', $data)) {
-                $profile->show_on_leaderboard = (bool) $data['show_on_leaderboard'];
             }
             if (array_key_exists('leaderboard_display_name', $data)) {
                 $profile->leaderboard_display_name = $data['leaderboard_display_name'];

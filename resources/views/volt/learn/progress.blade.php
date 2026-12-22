@@ -63,7 +63,7 @@ title(fn () => Seo::pageTitle('Learning progress'));
                     <p class="text-xs font-semibold uppercase tracking-wide text-[#FF8C42]">Preferences</p>
                     <h2 class="mt-1 text-lg font-bold text-[#3D2B1F] group-hover:text-[#FF8C42] transition-colors">Goals & settings</h2>
                     <p class="mt-1 text-sm text-[#3D2B1F]/65">
-                        Update your daily XP goal, timezone, and leaderboard visibility in a short guided flow.
+                        Update your daily XP goal, timezone, and leaderboard display name in a short guided flow.
                     </p>
                 </div>
                 <span class="text-[#FF8C42] font-semibold" aria-hidden="true">→</span>

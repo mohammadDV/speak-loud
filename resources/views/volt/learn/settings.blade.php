@@ -12,7 +12,6 @@ state([
     'step' => 1,
     'daily_goal' => 250,
     'timezone' => 'Europe/Berlin',
-    'show_on_leaderboard' => false,
     'leaderboard_display_name' => '',
     'timezones' => [],
     'message' => null,
@@ -21,14 +20,13 @@ state([
 mount(function (GamificationProfileService $profiles) {
     Seo::share([
         'seoTitle' => 'Goals & settings',
-        'seoDescription' => 'Set your daily XP goal, timezone, and leaderboard preferences.',
+        'seoDescription' => 'Set your daily XP goal, timezone, and leaderboard display name.',
         'seoUrl' => route('learn.settings'),
     ]);
 
     $profile = $profiles->forUser(auth()->user());
     $this->daily_goal = $profile->daily_goal;
     $this->timezone = $profile->timezone;
-    $this->show_on_leaderboard = $profile->show_on_leaderboard;
     $this->leaderboard_display_name = (string) ($profile->leaderboard_display_name ?? '');
     $this->timezones = TimezoneOptions::forSelect($profile->timezone);
 });
@@ -53,7 +51,6 @@ $saveSettings = function (UpdateGamificationSettings $action) {
     try {
         $action->execute(auth()->user(), [
             'timezone' => $this->timezone,
-            'show_on_leaderboard' => (bool) $this->show_on_leaderboard,
             'leaderboard_display_name' => $this->leaderboard_display_name,
         ]);
         $this->message = 'Settings saved.';
@@ -147,11 +144,6 @@ $backToGoal = function () {
                 <flux:input wire:model="leaderboard_display_name" placeholder="Optional" />
                 <flux:error name="leaderboard_display_name" />
             </flux:field>
-
-            <label class="flex items-center gap-3 text-sm text-[#3D2B1F]">
-                <input type="checkbox" wire:model="show_on_leaderboard" class="rounded border-[#3D2B1F]/20 text-[#FF8C42] focus:ring-[#FF8C42]">
-                Show me on the weekly leaderboard
-            </label>
 
             <div class="flex flex-wrap gap-3">
                 <flux:button wire:click="backToGoal" variant="ghost">Back</flux:button>

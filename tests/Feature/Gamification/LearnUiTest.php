@@ -74,8 +74,8 @@ test('settings flow uses timezone select and can save preferences', function () 
         ->call('saveGoalAndContinue')
         ->assertSet('step', 2)
         ->assertSee('Timezone')
+        ->assertDontSee('Show me on the weekly leaderboard')
         ->set('timezone', 'Asia/Tokyo')
-        ->set('show_on_leaderboard', true)
         ->set('leaderboard_display_name', 'Hamed')
         ->call('saveSettings');
 
@@ -83,7 +83,6 @@ test('settings flow uses timezone select and can save preferences', function () 
 
     expect($profile->daily_goal)->toBe(30)
         ->and($profile->timezone)->toBe('Asia/Tokyo')
-        ->and($profile->show_on_leaderboard)->toBeTrue()
         ->and($profile->leaderboard_display_name)->toBe('Hamed');
 });
 

@@ -127,14 +127,7 @@ title(fn () => Seo::pageTitle('Weekly leaderboard'));
     @auth
         @if ($viewer)
             <section class="rounded-3xl border border-[#3D2B1F]/10 bg-white p-5 md:p-6 shadow-sm">
-                @if ($viewer['hidden'])
-                    <p class="text-xs font-semibold uppercase tracking-wide text-[#FF8C42]">Your standing</p>
-                    <p class="mt-1 text-lg font-bold text-[#3D2B1F]">You are hidden from the board</p>
-                    <p class="mt-1 text-sm text-[#3D2B1F]/65">Turn on visibility anytime in Goals & settings.</p>
-                    <a href="{{ route('learn.settings') }}" wire:navigate class="inline-flex mt-4 text-sm font-bold text-[#FF8C42] hover:underline">
-                        Open settings →
-                    </a>
-                @elseif ($viewer['rank'] === null)
+                @if ($viewer['rank'] === null)
                     <p class="text-xs font-semibold uppercase tracking-wide text-[#FF8C42]">Your standing</p>
                     <p class="mt-1 text-lg font-bold text-[#3D2B1F]">Not ranked yet this week</p>
                     <p class="mt-1 text-sm text-[#3D2B1F]/65">Earn XP from a quiz to join the race.</p>

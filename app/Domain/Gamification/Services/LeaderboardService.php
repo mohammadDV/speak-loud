@@ -18,13 +18,13 @@ final class LeaderboardService
      *     period: array{start_utc: string, end_utc: string, start_local: string, timezone: string},
      *     entries: list<array{weekly_xp: int, rank: int, display_name: string}>,
      *     participants: int,
-     *     viewer: array{weekly_xp: int, rank: int|null, gap: int|null, next_rank: int|null, hidden: bool}|null
+     *     viewer: array{weekly_xp: int, rank: int|null, gap: int|null, next_rank: int|null}|null
      * }
      */
     public function forPeriod(CompetitionPeriod $period, ?User $viewer = null, int $limit = 10): array
     {
         $limit = max(1, $limit);
-        $cacheKey = 'gamification.leaderboard.'.$period->startLocal->toDateString().'.top.'.$limit;
+        $cacheKey = 'gamification.leaderboard.v2.'.$period->startLocal->toDateString().'.top.'.$limit;
         $ttl = $period->endUtc->isFuture()
             ? (int) config('gamification.leaderboard.cache_ttl', 60)
             : (int) config('gamification.leaderboard.historic_cache_ttl', 3600);
@@ -53,8 +53,6 @@ final class LeaderboardService
 
         $viewerData = null;
         if ($viewer !== null) {
-            $profile = UserGamificationProfile::query()->where('user_id', $viewer->id)->first();
-            $hidden = $profile !== null && ! $profile->show_on_leaderboard;
             $weeklyXp = (int) XpTransaction::query()
                 ->where('user_id', $viewer->id)
                 ->where('created_at', '>=', $period->startUtc)
@@ -65,7 +63,7 @@ final class LeaderboardService
             $gap = null;
             $nextRank = null;
 
-            if (! $hidden && $weeklyXp > 0) {
+            if ($weeklyXp > 0) {
                 $higherCount = $this->countUsersWithHigherXp($period, $weeklyXp);
                 $rank = 1 + $higherCount;
 
@@ -81,7 +79,6 @@ final class LeaderboardService
                 'rank' => $rank,
                 'gap' => $gap,
                 'next_rank' => $nextRank,
-                'hidden' => $hidden || ($profile === null && $weeklyXp <= 0),
             ];
         }
 
@@ -164,7 +161,6 @@ final class LeaderboardService
             ->join('users as u', 'u.id', '=', 't.user_id')
             ->where('t.created_at', '>=', $period->startUtc)
             ->where('t.created_at', '<', $period->endUtc)
-            ->where('p.show_on_leaderboard', true)
             ->whereNull('u.deleted_at')
             ->groupBy('t.user_id')
             ->havingRaw('SUM(t.amount) > 0');

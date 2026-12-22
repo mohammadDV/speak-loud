@@ -65,7 +65,6 @@ final class GetGamificationDashboard
                 'daily_goal' => $profile->daily_goal,
                 'needs_goal_setup' => $profile->needsDailyGoalSetup(),
                 'timezone' => $profile->timezone,
-                'show_on_leaderboard' => $profile->show_on_leaderboard,
                 'leaderboard_display_name' => $profile->leaderboard_display_name,
                 'display_name' => $profile->resolvedDisplayName(),
             ],

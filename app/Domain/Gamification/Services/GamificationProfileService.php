@@ -21,7 +21,6 @@ final class GamificationProfileService
                 'daily_goal' => (int) config('gamification.daily_goal.default', 250),
                 'daily_goal_chosen_at' => null,
                 'timezone' => (string) config('gamification.default_user_timezone', 'Europe/Berlin'),
-                'show_on_leaderboard' => (bool) config('gamification.leaderboard.default_visible', false),
                 'leaderboard_display_name' => null,
             ],
         );

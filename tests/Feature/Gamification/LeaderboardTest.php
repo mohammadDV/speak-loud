@@ -11,19 +11,18 @@ use Livewire\Volt\Volt;
 
 uses(RefreshDatabase::class);
 
-test('leaderboard ranks users and excludes soft deleted and hidden users', function () {
-    $visible = User::factory()->create();
-    $hidden = User::factory()->create();
+test('leaderboard ranks all active users with weekly xp and excludes soft deleted users', function () {
+    $leader = User::factory()->create();
+    $runner = User::factory()->create();
     $deleted = User::factory()->create();
 
-    foreach ([$visible, $hidden, $deleted] as $user) {
+    foreach ([$leader, $runner, $deleted] as $user) {
         UserGamificationProfile::factory()->create([
             'user_id' => $user->id,
-            'show_on_leaderboard' => $user->is($hidden) ? false : true,
         ]);
         XpTransaction::factory()->create([
             'user_id' => $user->id,
-            'amount' => $user->is($visible) ? 100 : 50,
+            'amount' => $user->is($leader) ? 100 : 50,
             'reason' => XpReason::CorrectAnswers,
             'created_at' => now(),
             'idempotency_key' => 'v1:'.$user->id.':article_quiz:'.$user->id.':correct_answers',
@@ -32,12 +31,16 @@ test('leaderboard ranks users and excludes soft deleted and hidden users', funct
 
     $deleted->delete();
 
-    $board = app(LeaderboardService::class)->forPeriod(CompetitionPeriod::forDate(), $visible, 10);
+    $board = app(LeaderboardService::class)->forPeriod(CompetitionPeriod::forDate(), $leader, 10);
 
-    expect($board['participants'])->toBe(1)
+    expect($board['participants'])->toBe(2)
+        ->and($board['entries'])->toHaveCount(2)
         ->and($board['entries'][0])->not->toHaveKey('user_id')
         ->and($board['entries'][0]['display_name'])->not->toBeEmpty()
+        ->and($board['entries'][0]['weekly_xp'])->toBe(100)
+        ->and($board['entries'][1]['weekly_xp'])->toBe(50)
         ->and($board['viewer']['rank'])->toBe(1)
+        ->and($board['viewer'])->not->toHaveKey('hidden')
         ->and($board['period'])->toHaveKeys(['start_utc', 'end_utc', 'start_local', 'timezone'])
         ->and($board['period']['start_utc'])->toBeString();
 });
@@ -46,7 +49,6 @@ test('learn index dehydrates dashboard leaderboard without CompetitionPeriod obj
     $user = User::factory()->create();
     UserGamificationProfile::factory()->create([
         'user_id' => $user->id,
-        'show_on_leaderboard' => true,
     ]);
 
     $this->actingAs($user);
@@ -62,12 +64,10 @@ test('leaderboard page renders podium hero and viewer standing', function () {
 
     UserGamificationProfile::factory()->create([
         'user_id' => $leader->id,
-        'show_on_leaderboard' => true,
         'leaderboard_display_name' => 'Apex',
     ]);
     UserGamificationProfile::factory()->create([
         'user_id' => $second->id,
-        'show_on_leaderboard' => true,
         'leaderboard_display_name' => 'Runner',
     ]);
 
