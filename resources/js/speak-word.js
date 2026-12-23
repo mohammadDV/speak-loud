@@ -192,8 +192,21 @@ function speakButtonFromEvent(event) {
     return target.closest('[data-speak]');
 }
 
-function onSpeakPointerDown(event) {
-    // Touch / pen must speak here — iOS drops user-activation by the time click fires.
+function speakFromButton(button) {
+    const now = Date.now();
+    if (now - lastSpeakAt < 280) {
+        return;
+    }
+    lastSpeakAt = now;
+
+    speakWord({
+        text: button.getAttribute('data-speak-text') || '',
+        lang: button.getAttribute('data-speak-lang') || '',
+    });
+}
+
+function onSpeakPointerUp(event) {
+    // Touch / pen user activation is granted on pointerup, not pointerdown.
     if (event.pointerType === 'mouse') {
         return;
     }
@@ -207,19 +220,7 @@ function onSpeakPointerDown(event) {
         return;
     }
 
-    event.preventDefault();
-    event.stopPropagation();
-
-    const now = Date.now();
-    if (now - lastSpeakAt < 280) {
-        return;
-    }
-    lastSpeakAt = now;
-
-    speakWord({
-        text: button.getAttribute('data-speak-text') || '',
-        lang: button.getAttribute('data-speak-lang') || '',
-    });
+    speakFromButton(button);
 }
 
 function onSpeakClick(event) {
@@ -228,23 +229,10 @@ function onSpeakClick(event) {
         return;
     }
 
-    // Touch already handled on pointerdown; ignore the synthetic click.
-    if (lastSpeakAt && Date.now() - lastSpeakAt < 280) {
-        event.preventDefault();
-        event.stopPropagation();
-
-        return;
-    }
-
     event.preventDefault();
     event.stopPropagation();
 
-    lastSpeakAt = Date.now();
-
-    speakWord({
-        text: button.getAttribute('data-speak-text') || '',
-        lang: button.getAttribute('data-speak-lang') || '',
-    });
+    speakFromButton(button);
 }
 
 function bindSpeakControls() {
@@ -252,7 +240,7 @@ function bindSpeakControls() {
         return;
     }
 
-    document.addEventListener('pointerdown', onSpeakPointerDown, true);
+    document.addEventListener('pointerup', onSpeakPointerUp, true);
     document.addEventListener('click', onSpeakClick, true);
 }
 
