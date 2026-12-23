@@ -100,6 +100,12 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-fzw3-cjhk-3239": "Filament 5 requires openspout/openspout ^4.23. GHSA-84qc-g7hh-cwgg is patched only in 5.16.1+, which Filament cannot install yet. This app does not read untrusted ODS/XLSX files. Remove this ignore when Filament supports OpenSpout 5 or a patched 4.x release ships.",
+                "GHSA-84qc-g7hh-cwgg": "Filament 5 requires openspout/openspout ^4.23. GHSA-84qc-g7hh-cwgg is patched only in 5.16.1+, which Filament cannot install yet. This app does not read untrusted ODS/XLSX files. Remove this ignore when Filament supports OpenSpout 5 or a patched 4.x release ships."
+            }
         }
     },
     "minimum-stability": "stable",
