@@ -158,7 +158,8 @@ test('home page shows how-to steps and video section above blog', function () {
         ->assertSee('Grammar lessons', false)
         ->assertSee(route('learn.index'), false)
         ->assertSee(route('learn.article-hug'), false)
-        ->assertSee('See it in 60 seconds.', false)
+        ->assertSee('See SpeakLoudMate in action.', false)
+        ->assertSee('videos/speakloudmate.mp4', false)
         ->assertSee('From the blog', false)
         ->assertSee('How-to blog marker', false)
         ->assertSee('Keep free language practice open for everyone.', false)
@@ -168,7 +169,7 @@ test('home page shows how-to steps and video section above blog', function () {
 
     $howToPos = strpos($html, 'Get from signup to your first practice session.');
     $learnPos = strpos($html, 'Practice German on your own between conversations.');
-    $videoPos = strpos($html, 'See it in 60 seconds.');
+    $videoPos = strpos($html, 'See SpeakLoudMate in action.');
     $blogPos = strpos($html, 'From the blog');
     $donatePos = strpos($html, 'Keep free language practice open for everyone.');
 
@@ -189,6 +190,15 @@ test('home page shows donate section even without blog posts', function () {
         ->assertSee('Keep free language practice open for everyone.', false)
         ->assertSee('Support SpeakLoudMate', false)
         ->assertSee(route('donate'), false);
+});
+
+test('home page plays the local speakloudmate demo video', function () {
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertSee('See SpeakLoudMate in action.', false)
+        ->assertSee(asset('videos/speakloudmate.mp4'), false)
+        ->assertSee('<video', false)
+        ->assertDontSee('Demo coming soon', false);
 });
 
 test('home page no longer shows the old short how it works strip copy alone', function () {

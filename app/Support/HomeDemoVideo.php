@@ -29,6 +29,11 @@ class HomeDemoVideo
             ];
         }
 
+        $localVideo = self::localPublicVideo($url);
+        if ($localVideo !== null) {
+            return $localVideo;
+        }
+
         if (! self::isAllowedFileUrl($url)) {
             return null;
         }
@@ -36,6 +41,26 @@ class HomeDemoVideo
         return [
             'type' => 'file',
             'src' => $url,
+        ];
+    }
+
+    /**
+     * @return array{type: 'file', src: string}|null
+     */
+    private static function localPublicVideo(string $url): ?array
+    {
+        if (preg_match('~^/?(videos/[A-Za-z0-9._-]+\.(?:mp4|webm|ogg))$~i', $url, $matches) !== 1) {
+            return null;
+        }
+
+        $relative = $matches[1];
+        if (! is_file(public_path($relative))) {
+            return null;
+        }
+
+        return [
+            'type' => 'file',
+            'src' => asset($relative),
         ];
     }
 

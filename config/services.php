@@ -74,7 +74,7 @@ return [
     ],
 
     'home' => [
-        'demo_video_url' => env('HOME_DEMO_VIDEO_URL'),
+        'demo_video_url' => env('HOME_DEMO_VIDEO_URL') ?: '/videos/speakloudmate.mp4',
     ],
 
 ];

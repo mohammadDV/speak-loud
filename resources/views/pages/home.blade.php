@@ -259,12 +259,12 @@
 @endphp
 
 <section class="border-t border-black/[0.06] py-14 sm:py-20">
-    <div class="max-w-2xl mx-auto px-5 text-center">
+    <div class="max-w-4xl mx-auto px-5 text-center">
         <div class="inline-flex items-center gap-1.5 bg-[#FF8C42]/10 text-[#FF8C42] text-[11px] font-semibold px-3 py-1 rounded-full mb-5 uppercase tracking-wide">
-            Watch · 60s
+            Watch · 4 min
         </div>
         <h2 class="text-[1.75rem] sm:text-[2rem] font-black text-[#3D2B1F] tracking-tight mb-3">
-            See it in 60 seconds.
+            See SpeakLoudMate in action.
         </h2>
         <p class="text-sm text-[#3D2B1F]/50 mb-8 max-w-md mx-auto">
             A quick walkthrough of publishing a slot, claiming a partner, and starting the conversation.
@@ -273,11 +273,12 @@
         <div class="rounded-2xl overflow-hidden bg-[#1C1C1E] aspect-video relative shadow-[0_8px_40px_rgba(0,0,0,.18)]">
             @if ($demoVideo !== null && $demoVideo['type'] === 'file')
                 <video
-                    class="absolute inset-0 h-full w-full object-cover"
+                    class="absolute inset-0 h-full w-full object-contain bg-black"
                     controls
                     playsinline
                     preload="metadata"
                     src="{{ $demoVideo['src'] }}"
+                    aria-label="SpeakLoudMate demo video"
                 ></video>
             @elseif ($demoVideo !== null)
                 <iframe

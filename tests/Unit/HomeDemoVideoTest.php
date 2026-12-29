@@ -40,5 +40,6 @@ test('home demo video treats other urls as file sources', function () {
 test('home demo video rejects non http file sources', function () {
     expect(HomeDemoVideo::embed('javascript:alert(1)'))->toBeNull()
         ->and(HomeDemoVideo::embed('data:text/html;base64,abc'))->toBeNull()
-        ->and(HomeDemoVideo::embed('/local/demo.mp4'))->toBeNull();
+        ->and(HomeDemoVideo::embed('/local/demo.mp4'))->toBeNull()
+        ->and(HomeDemoVideo::embed('/videos/../speakloudmate.mp4'))->toBeNull();
 });
